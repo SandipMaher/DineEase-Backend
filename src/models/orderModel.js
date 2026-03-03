@@ -47,6 +47,15 @@ const orderSchema = new mongoose.Schema(
       default: "active",
       index: true,
     },
+
+    paymentMode: {
+  type: String,
+  enum: ["cash", "upi", "card"],
+  default: "cash",
+},
+
+
+
   },
   { timestamps: true }
 );

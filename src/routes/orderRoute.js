@@ -42,4 +42,11 @@ router.get(
   orderController.getOrders
 );
 
+router.patch(
+  "/active/:tableId/customer",
+  protect,
+  authorizeRoles("admin"),
+  orderController.updateActiveOrderCustomer
+);
+
 module.exports = router;
