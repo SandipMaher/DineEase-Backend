@@ -3,6 +3,7 @@ const cors = require("cors");
 require("dotenv").config();
 
 const connectDB = require("./config/db");
+const compression = require("compression");
 
 const adminAuthRoutes = require("./routes/adminAuthRoute"); 
 const tableRoutes = require("./routes/tableRoute");
@@ -21,6 +22,9 @@ app.use(
   })
 );
 app.use(express.json());
+// app.use(express.json({ limit: "50mb" }));
+// app.use(express.urlencoded({ limit: "50mb", extended: true }));
+app.use("/uploads", express.static("uploads"));
 
 app.get("/", (req, res) => res.send("API Running ✅"));
 
@@ -31,7 +35,9 @@ app.use("/api/admin", adminAuthRoutes);
 app.use("/api/tables", tableRoutes);
 app.use("/api/menu",menuRoutes);
 
+
 app.use(errorHandler);
+app.use(compression());
 
 const PORT = process.env.PORT || 5000;
 

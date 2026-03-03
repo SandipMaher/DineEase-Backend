@@ -24,18 +24,13 @@ const categorySchema = new mongoose.Schema(
       default: true,
     },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 // ✅ Unique only per owner (NOT globally)
-categorySchema.index(
-  { ownerId: 1, name: 1 },
-  { unique: true }
-);
+categorySchema.index({ ownerId: 1, name: 1 }, { unique: true });
 
 const Category = mongoose.model("Category", categorySchema);
-
-
 
 /* =================================================
    🍽 DISH SCHEMA
@@ -43,9 +38,9 @@ const Category = mongoose.model("Category", categorySchema);
 
 const dishSchema = new mongoose.Schema(
   {
-    name:{
+    name: {
       type: String,
-      required:true,
+      required: true,
       trim: true,
     },
 
@@ -58,9 +53,19 @@ const dishSchema = new mongoose.Schema(
       required: true,
     },
 
+    isVeg: {
+      type: Boolean,
+      required: true,
+    },
+
     image: {
       type: String,
     },
+
+    video: {                 
+    type: String,
+    default: "",
+  },
 
     categoryId: {
       type: mongoose.Schema.Types.ObjectId,
@@ -79,14 +84,19 @@ const dishSchema = new mongoose.Schema(
       type: Boolean,
       default: true,
     },
+
+    isDeleted: {
+      type: Boolean,
+      default: false,
+    },
   },
-  {timestamps: true}
+  { timestamps: true },
 );
- const Dish = mongoose.model("Dish", dishSchema);
 
+dishSchema.index({ ownerId: 1, isDeleted: 1 });
+const Dish = mongoose.model("Dish", dishSchema);
 
-
- module.exports = {
+module.exports = {
   Category,
   Dish,
- };
+};

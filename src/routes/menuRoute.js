@@ -5,6 +5,7 @@ const {protect} = require("../middleware/authMiddleware");
 const {authorizeRoles} = require("../middleware/roleMiddleware");
 
 const menuController = require("../controllers/menuController");
+const upload = require("../middleware/upload");
 
 // =================================================
 // 📂 CATEGORY MANAGEMENT
@@ -44,6 +45,10 @@ router.post(
   "/dish",
   protect,
   authorizeRoles("admin"),
+  upload.fields([
+    { name: "image", maxCount: 1 },
+    { name: "video", maxCount: 1 },
+  ]),
   menuController.createDish
 );
 
@@ -60,6 +65,10 @@ router.put(
   "/dish/:id",
   protect,
   authorizeRoles("admin"),
+  upload.fields([
+    {name : "image", maxCount:1},
+    {name : "video", maxCount:1},
+  ]),
   menuController.updateDish
 );
 
@@ -69,6 +78,14 @@ router.delete(
   protect,
   authorizeRoles("admin"),
   menuController.deleteDish
+);
+
+//  Toggle Dish Availability
+router.patch(
+  "/dish/:id/toggle",
+  protect,
+  authorizeRoles("admin"),
+  menuController.toggleDishAvailability
 );
 
 module.exports = router;

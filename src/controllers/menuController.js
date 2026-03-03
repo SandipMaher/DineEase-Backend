@@ -1,3 +1,5 @@
+const sharp = require("sharp");
+const fs = require("fs");
 const { Category, Dish } = require("../models/menuModel");
 /* ===============================
    CREATE CATEGORY
@@ -85,12 +87,22 @@ exports.deleteCategory = async (req, res) => {
         message: "Category not found",
       });
     }
+    await Dish.updateMany(
+      {
+        categoryId: id,
+        ownerId: req.user.id,
+        isDeleted: false,
+      },
+      {
+        $set: { isDeleted: true },
+      }
+    );
 
     await Category.findByIdAndDelete(id);
 
     res.status(200).json({
       success: true,
-      message: "Category deleted successfully",
+      message: "Category and related dishes deleted successfully",
     });
   } catch (error) {
     res.status(500).json({
@@ -100,151 +112,339 @@ exports.deleteCategory = async (req, res) => {
   }
 };
 
-
-
+/* ===============================
+   CREATE DISH
+================================= */
 /* ===============================
    CREATE DISH
 ================================= */
 exports.createDish = async (req, res) => {
-    try{
-        const { name, description, price, image, categoryId} = req.body;
-         
-        if (!name || !price || !categoryId){
-            return res.status(400).json({
-                success: false,
-                message: "Name, price and category are required",
-            });
-        }
+  try {
+    const { name, description, price, categoryId, isVeg } = req.body;
 
-        const category = await Category.findOne({
-            _id: categoryId,
-            ownerId: req.user.id,
-        });
-
-        if (!category){
-            return res.status(404).json({
-                success: false,
-                message: "Category not found",
-            });
-        }
-
-        const dish = await Dish.create({
-            name,
-            description,
-            price,
-            image,
-            categoryId, 
-            ownerId: req.user.id,
-        });
-
-        res.status(201).json({
-            success: true,
-            message: "Dish created successfully",
-            data: dish,
-        });
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message:"Server error",
-            error: error.message,
-        });
+    if (!name || !price || !categoryId || isVeg === undefined) {
+      return res.status(400).json({
+        success: false,
+        message: "Required fields missing",
+      });
     }
+
+    const category = await Category.findOne({
+      _id: categoryId,
+      ownerId: req.user.id,
+    });
+
+    if (!category) {
+      return res.status(404).json({
+        success: false,
+        message: "Category not found",
+      });
+    }
+
+    // 🔥 🔥 🔥 ADD SIZE VALIDATION HERE 🔥 🔥 🔥
+
+    if (req.files?.image) {
+      const imageFile = req.files.image[0];
+
+      if (imageFile.size > 3 * 1024 * 1024) {
+        await fs.promises.unlink(imageFile.path);
+        return res.status(400).json({
+          success: false,
+          message: "Image must be under 3MB",
+        });
+      }
+    }
+
+    if (req.files?.video) {
+      const videoFile = req.files.video[0];
+
+      // Video limit → 5MB
+      if (
+        videoFile.mimetype.startsWith("video/") &&
+        videoFile.size > 5 * 1024 * 1024
+      ) {
+        await fs.promises.unlink(videoFile.path);
+        return res.status(400).json({
+          success: false,
+          message: "Video must be under 5MB",
+        });
+      }
+
+      // GLB limit → 8MB
+      if (
+        (videoFile.mimetype === "model/gltf-binary" ||
+          videoFile.mimetype === "application/octet-stream") &&
+        videoFile.size > 8 * 1024 * 1024
+      ) {
+        await fs.promises.unlink(videoFile.path);
+        return res.status(400).json({
+          success: false,
+          message: "3D model must be under 8MB",
+        });
+      }
+    }
+
+    // ===============================
+    // IMAGE PROCESSING
+    // ===============================
+
+    let image = "";
+
+    if (req.files?.image) {
+      const imageFile = req.files.image[0];
+
+      const optimizedName = `icon-${imageFile.filename}.webp`;
+      const optimizedPath = `uploads/${optimizedName}`;
+
+      const buffer = await sharp(imageFile.path)
+        .resize(200, 200)
+        .webp({ quality: 60 })
+        .toBuffer();
+
+      await fs.promises.writeFile(optimizedPath, buffer);
+      await fs.promises.unlink(imageFile.path);
+
+      image = `/uploads/${optimizedName}`;
+    }
+
+    const video = req.files?.video
+      ? `/uploads/${req.files.video[0].filename}`
+      : "";
+
+    const dish = await Dish.create({
+      name,
+      description,
+      price,
+      categoryId,
+      ownerId: req.user.id,
+      isVeg,
+      image,
+      video,
+    });
+
+    res.status(201).json({
+      success: true,
+      data: dish,
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
 };
-
-
 
 /* ===============================
    GET ALL DISHES
 ================================= */
 exports.getDishes = async (req, res) => {
-    try{
-        const dishes = await Dish.find({
-            ownerId: req.user.id,
-        })
-        .populate("categoryId", "name")
-        .sort({createdAt: -1});
+  try {
+    const page = parseInt(req.query.page) || 1;
+    const limit = parseInt(req.query.limit) || 10;
+    const skip = (page - 1) * limit;
 
-        res.status(200).json({
-            success:true,
-            data: dishes,
-        });
-    } catch (error) {
-        res.status(500).json({
-            success: false,
-            message: "Server error",
-        });
+    const { search, category, type, status } = req.query;
+
+    let filter = {
+      ownerId: req.user.id,
+      isDeleted: false,
+    };
+
+    // 🔍 Search
+    // 🔍 Search (Dish name OR Category name)
+if (search) {
+  // Find matching categories first
+  const matchedCategories = await Category.find({
+    ownerId: req.user.id,
+    name: { $regex: search, $options: "i" },
+  }).select("_id");
+
+  const categoryIds = matchedCategories.map((c) => c._id);
+
+  filter.$or = [
+    { name: { $regex: search, $options: "i" } },
+    { categoryId: { $in: categoryIds } },
+  ];
+}
+
+    // 📂 Category
+    if (category) {
+      filter.categoryId = category;
     }
+
+    // 🥦 Type
+    if (type === "veg") {
+      filter.isVeg = true;
+    } else if (type === "nonveg") {
+      filter.isVeg = false;
+    }
+
+    // ✅ Availability
+    if (status === "available") {
+      filter.isAvailable = true;
+    } else if (status === "unavailable") {
+      filter.isAvailable = false;
+    }
+
+    const total = await Dish.countDocuments(filter);
+
+    const dishes = await Dish.find(
+      filter,
+      "name price image isVeg isAvailable categoryId"
+    )
+      .populate("categoryId", "name")
+      .sort({ createdAt: -1 })
+      .skip(skip)
+      .limit(limit);
+
+    res.status(200).json({
+      success: true,
+      data: dishes,
+      total,
+      totalPages: Math.ceil(total / limit),
+      page,
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
 };
-
-
 
 /* ===============================
    UPDATE DISH
 ================================= */
 exports.updateDish = async (req, res) => {
-    try{
-        const {id} = req.params;
+  try {
+    const { id } = req.params;
 
-        const dish = await Dish.findOne({
-            _id: id,
-            ownerId: req.user.id,
-        });
+    const dish = await Dish.findOne({
+      _id: id,
+      ownerId: req.user.id,
+    });
 
-        if (!dish) {
-            return res.status(404).json({
-                success: false,
-                message: " Dish not found",
-            });
-        }
-
-        Object.assign(dish, req.body);
-
-        await dish.save();
-
-        res.status(200).json({
-            success: true,
-            message: "Dish updated succeessfully",
-            data: dish,
-        });
-    } catch (error){
-        res.status(500).json({
-            success: false,
-            message: "Server error",
-        });
+    if (!dish) {
+      return res.status(404).json({
+        success: false,
+        message: "Dish not found",
+      });
     }
+
+    const { name, description, price, categoryId, isVeg } = req.body;
+
+    dish.name = name;
+    dish.description = description;
+    dish.price = price;
+    dish.categoryId = categoryId;
+    dish.isVeg = isVeg;
+
+   if (req.files?.image) {
+  const imageFile = req.files.image[0];
+
+  const optimizedName = `icon-${imageFile.filename}.webp`;
+  const optimizedPath = `uploads/${optimizedName}`;
+
+  const buffer = await sharp(imageFile.path)
+    .resize(200, 200)
+    .webp({ quality: 60 })
+    .toBuffer();
+
+  await fs.promises.writeFile(optimizedPath, buffer);
+  await fs.promises.unlink(imageFile.path);
+
+  dish.image = `/uploads/${optimizedName}`;
+}
+
+    if (req.files?.video) {
+      dish.video = `/uploads/${req.files.video[0].filename}`;
+    }
+
+    await dish.save();
+
+    res.status(200).json({
+      success: true,
+      data: dish,
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
 };
-
-
 
 /* ===============================
    DELETE DISH
 ================================= */
 exports.deleteDish = async (req, res) => {
-    try{
-        const {id} = req.params;
+  try {
+    const { id } = req.params;
 
-        const dish = await Dish.findOne({
-            _id: id,
-            ownerId: req.user.id,
-        });
+    const dish = await Dish.findOne({
+      _id: id,
+      ownerId: req.user.id,
+    });
 
-        if (!dish){
-            return res.status(404).json({
-                success: false,
-                message: "Dish not found",
-            });        
-        }
+    if (!dish) {
+      return res.status(404).json({
+        success: false,
+        message: "Dish not found",
+      });
+    }
 
-        await Dish.findByIdAndDelete(id);
+    dish.isDeleted = true;
+    await dish.save();
 
-        res.status(200).json({
-            success: true,
-            message: "Dish deleted successfully",
-        });
-        } catch (error){
-            res.status(500).json({
-                success: false,
-                message: "Server error",
-            });
-        }
+    res.status(200).json({
+      success: true,
+      message: "Dish deleted successfully",
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+
+/* ===============================
+   TOGGLE DISH AVAILABILITY
+================================= */
+exports.toggleDishAvailability = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const dish = await Dish.findOne({
+      _id: id,
+      ownerId: req.user.id,
+      isDeleted: false,
+    });
+
+    if (!dish) {
+      return res.status(404).json({
+        success: false,
+        message: "Dish not found",
+      });
+    }
+
+    // 🔥 Toggle value
+    dish.isAvailable = !dish.isAvailable;
+
+    await dish.save();
+
+    res.status(200).json({
+      success: true,
+      message: "Dish availability updated",
+      data: dish,
+    });
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
 };
