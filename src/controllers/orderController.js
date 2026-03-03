@@ -73,10 +73,12 @@ exports.payOrder = async (req, res) => {
   try {
     const ownerId = req.user._id;
     const { id } = req.params;
+    const { paymentMode } = req.body;
+
 
     const order = await Order.findOneAndUpdate(
       { _id: id, ownerId },
-      { status: "paid" },
+      { status: "paid", paymentMode: paymentMode || "cash" },
       { new: true }
     );
 
@@ -120,6 +122,28 @@ exports.getOrders = async (req, res) => {
       .lean();
 
     return res.json({ success: true, data: orders });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.updateActiveOrderCustomer = async (req, res) => {
+  try {
+    const ownerId = req.user._id;
+    const { tableId } = req.params;
+    const { customerName, customerPhone } = req.body;
+
+    const order = await Order.findOneAndUpdate(
+      { ownerId, tableId, status: "active" },
+      { customerName: customerName || "", customerPhone: customerPhone || "" },
+      { new: true }
+    );
+
+    if (!order) {
+      return res.status(404).json({ success: false, message: "No active order for this table" });
+    }
+
+    return res.json({ success: true, data: order });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
