@@ -60,4 +60,18 @@ router.delete(
   orderController.deleteOrder
 );
 
+router.get(
+  "/:id",
+  protect,
+  authorizeRoles("admin"),
+  orderController.getOrderById
+);
+
+router.get(
+  "/",
+  protect,
+  authorizeRoles("admin"),
+  orderController.getOrders
+);
+
 module.exports = router;
