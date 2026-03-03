@@ -18,7 +18,7 @@ const app = express();
 
 app.use(
   cors({
-    origin: ["http://localhost:3000"],
+    origin: true,
     credentials: true,
   })
 );
@@ -29,7 +29,7 @@ app.use("/uploads", express.static("uploads"));
 
 app.get("/", (req, res) => res.send("API Running ✅"));
 
-
+app.use(compression());
 
 // 👇 Admin routes
 app.use("/api/admin", adminAuthRoutes); // ✅ ADD THIS
@@ -39,7 +39,7 @@ app.use("/api/menu", menuRoutes)
 
 
 app.use(errorHandler);
-app.use(compression());
+
 
 const PORT = process.env.PORT || 5000;
 

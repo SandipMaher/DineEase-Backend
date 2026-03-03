@@ -69,6 +69,26 @@ exports.getCategories = async (req, res) => {
   }
 };
 
+
+/* ===============================
+   GET PUBLIC CATEGORIES
+================================= */
+exports.getPublicCategories = async (req, res) => {
+  try {
+    const categories = await Category.find({
+      isActive: true,
+    }).sort({ createdAt: -1 });
+
+    res.status(200).json(categories);
+  } catch (error) {
+    console.error("PUBLIC CATEGORY ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+
 /* ===============================
    DELETE CATEGORY
 ================================= */
@@ -307,6 +327,30 @@ if (search) {
     });
 
   } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};
+
+
+
+/* ===============================
+   GET PUBLIC DISHES (CUSTOMER)
+================================= */
+exports.getPublicDishes = async (req, res) => {
+  try {
+    const dishes = await Dish.find({
+      isDeleted: false,
+      isAvailable: true,
+    })
+      .populate("categoryId", "name")
+      .sort({ createdAt: -1 });
+
+    res.status(200).json(dishes);
+  } catch (error) {
+    console.error("PUBLIC DISH ERROR:", error);
     res.status(500).json({
       success: false,
       message: "Server error",

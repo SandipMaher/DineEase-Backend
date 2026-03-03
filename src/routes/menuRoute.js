@@ -11,6 +11,11 @@ const upload = require("../middleware/upload");
 // 📂 CATEGORY MANAGEMENT
 // =================================================
 
+// PUBLIC ROUTES
+router.get("/dish", menuController.getPublicDishes);
+router.get("/category", menuController.getPublicCategories);
+
+
 // ➕ Create Category
 router.post(
     "/category",
@@ -21,7 +26,7 @@ router.post(
 
 // Get All Categories
 router.get(
-    "/category",
+    "/category/admin",
     protect,
     authorizeRoles("admin"),
     menuController.getCategories
@@ -54,7 +59,7 @@ router.post(
 
 // 📄 Get All Dishes
 router.get(
-  "/dish",
+  "/dish/admin",
   protect,
   authorizeRoles("admin"),
   menuController.getDishes
@@ -87,5 +92,8 @@ router.patch(
   authorizeRoles("admin"),
   menuController.toggleDishAvailability
 );
+
+
+
 
 module.exports = router;
