@@ -15,11 +15,29 @@ const orderSchema = new mongoose.Schema(
       index: true,
     },
 
+    customerName: {
+      type: String,
+      trim: true,
+    },
+
+    customerPhone: {
+      type: String,
+      trim: true,
+    },
+
     items: [
       {
-        name: { type: String, required: true },
-        price: { type: Number, required: true },
-        qty: { type: Number, required: true, default: 1 },
+        dishId: {
+          type: mongoose.Schema.Types.ObjectId,
+          ref: "Dish",
+          required: true,
+        },
+        name: String,
+        price: Number,
+        qty: {
+          type: Number,
+          required: true,
+        },
       },
     ],
 

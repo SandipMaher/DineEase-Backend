@@ -28,7 +28,7 @@ exports.getActiveOrderByTable = async (req, res) => {
 exports.placeOrder = async (req, res) => {
   try {
     const ownerId = req.user._id;
-    const { tableId, items } = req.body;
+    const { tableId, items, customerName, customerPhone } = req.body;
 
     if (!tableId) {
       return res.status(400).json({ success: false, message: "tableId is required" });
@@ -38,7 +38,6 @@ exports.placeOrder = async (req, res) => {
       return res.status(400).json({ success: false, message: "items are required" });
     }
 
-    // If active order already exists -> update it (add/replace items)
     let order = await Order.findOne({ ownerId, tableId, status: "active" });
 
     if (!order) {
@@ -46,11 +45,17 @@ exports.placeOrder = async (req, res) => {
         ownerId,
         tableId,
         items,
+        customerName,
+        customerPhone,
         status: "active",
       });
     } else {
-      // Replace items (simple approach)
       order.items = items;
+
+      // ✅ update customer details if provided
+      if (customerName) order.customerName = customerName;
+      if (customerPhone) order.customerPhone = customerPhone;
+
       await order.save();
     }
 
@@ -80,6 +85,41 @@ exports.payOrder = async (req, res) => {
     }
 
     return res.json({ success: true, data: order });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+exports.getOrderById = async (req, res) => {
+  try {
+    const ownerId = req.user._id;
+    const { id } = req.params;
+
+    const order = await Order.findOne({ _id: id, ownerId }).lean();
+
+    if (!order) {
+      return res.status(404).json({ success: false, message: "Order not found" });
+    }
+
+    return res.json({ success: true, data: order });
+  } catch (err) {
+    return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+/**
+ * GET /api/orders
+ * Returns all orders for logged-in admin (latest first)
+ */
+exports.getOrders = async (req, res) => {
+  try {
+    const ownerId = req.user._id;
+
+    const orders = await Order.find({ ownerId })
+      .sort({ createdAt: -1 })
+      .lean();
+
+    return res.json({ success: true, data: orders });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
   }
