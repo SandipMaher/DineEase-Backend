@@ -1,5 +1,7 @@
 const Table = require("../models/tableModel");
 const Order = require("../models/orderModel");
+const Admin = require("../models/adminModel");
+
 
 /**
  * helper: find the smallest missing table number for this owner
@@ -144,5 +146,44 @@ exports.deleteTable = async (req, res) => {
     return res.json({ success: true, message: "Table deleted" });
   } catch (err) {
     return res.status(500).json({ success: false, message: err.message });
+  }
+};
+
+
+
+exports.getPublicTable = async (req, res) => {
+  try {
+    const { tableId } = req.params;
+
+    const table = await Table.findById(tableId)
+      .populate("ownerId", "restroname");
+
+    if (!table) {
+      return res.status(404).json({
+        success: false,
+        message: "Table not found",
+      });
+    }
+
+     const order = await Order.findOne({
+      tableId,
+      status: "active",
+    }).select("orderNumber");
+
+
+    return res.json({
+      success: true,
+      data: {
+        tableNumber: table.tableNumber,
+        restaurantName: table.ownerId.restroname,
+        orderNumber: order?.orderNumber || null,
+
+      },
+    });
+  } catch (err) {
+    return res.status(500).json({
+      success: false,
+      message: err.message,
+    });
   }
 };

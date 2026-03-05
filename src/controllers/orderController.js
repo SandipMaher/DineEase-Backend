@@ -1,6 +1,25 @@
 const Order = require("../models/orderModel");
 const Table = require("../models/tableModel");
 
+
+/* ===============================
+   GENERATE ORDER NUMBER
+================================= */
+async function generateOrderNumber(ownerId) {
+  const lastOrder = await Order.findOne({ ownerId })
+    .sort({ createdAt: -1 })
+    .select("orderNumber");
+
+  let next = 1;
+
+  if (lastOrder && lastOrder.orderNumber) {
+    const lastNum = parseInt(lastOrder.orderNumber.split("-")[1]);
+    next = lastNum + 1;
+  }
+
+  return `ORD-${String(next).padStart(4, "0")}`;
+}
+
 /**
  * GET /api/orders/active/:tableId
  * Returns active order for selected table (if exists)
@@ -104,7 +123,9 @@ exports.placeOrder = async (req, res) => {
     });
 
     if (!order) {
+      const orderNumber = await generateOrderNumber(ownerId);
       order = await Order.create({
+        orderNumber,
         ownerId,
         tableId,
         items,
@@ -113,7 +134,7 @@ exports.placeOrder = async (req, res) => {
         status: "active",
       });
     } else {
-      order.items = items;
+      order.items.push(...items);
 
       if (customerName) order.customerName = customerName;
       if (customerPhone) order.customerPhone = customerPhone;

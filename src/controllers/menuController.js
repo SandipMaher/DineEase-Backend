@@ -573,3 +573,67 @@ exports.toggleDishAvailability = async (req, res) => {
     });
   }
 };
+
+
+
+/* ===============================
+   GET PUBLIC MENU (ALL DATA)
+   restaurant + table + categories + dishes
+================================= */
+
+exports.getPublicMenu = async (req, res) => {
+  try {
+    const { tableId } = req.params;
+
+    if (!tableId) {
+      return res.status(400).json({
+        success: false,
+        message: "tableId is required",
+      });
+    }
+
+    // 1️⃣ Find table
+    const table = await Table.findById(tableId).populate("ownerId");
+
+    if (!table) {
+      return res.status(404).json({
+        success: false,
+        message: "Table not found",
+      });
+    }
+
+    const ownerId = table.ownerId._id;
+
+    // 2️⃣ Get categories
+    const categories = await Category.find({
+      ownerId,
+      isActive: true,
+    }).sort({ createdAt: -1 });
+
+    // 3️⃣ Get dishes
+    const dishes = await Dish.find({
+      ownerId,
+      isDeleted: false,
+      isAvailable: true,
+    })
+      .populate("categoryId", "name")
+      .sort({ createdAt: -1 });
+
+    return res.json({
+      success: true,
+      data: {
+        restaurantName: table.ownerId.restroname,
+        tableNumber: table.tableNumber,
+        categories,
+        dishes,
+      },
+    });
+
+  } catch (error) {
+    console.error("PUBLIC MENU ERROR:", error);
+    res.status(500).json({
+      success: false,
+      message: "Server error",
+    });
+  }
+};

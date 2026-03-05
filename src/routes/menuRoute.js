@@ -12,6 +12,7 @@ const upload = require("../middleware/upload");
 // =================================================
 
 // PUBLIC ROUTES
+router.get("/public/menu/:tableId", menuController.getPublicMenu);
 router.get("/dish", menuController.getPublicDishes);
 router.get("/category", menuController.getPublicCategories);
 

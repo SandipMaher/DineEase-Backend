@@ -2,6 +2,12 @@ const mongoose = require("mongoose");
 
 const orderSchema = new mongoose.Schema(
   {
+    orderNumber: {
+      type: String,
+      unique: true,
+      index: true,
+    },
+
     ownerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Admin",
@@ -49,15 +55,12 @@ const orderSchema = new mongoose.Schema(
     },
 
     paymentMode: {
-  type: String,
-  enum: ["cash", "upi", "card"],
-  default: "cash",
-},
-
-
-
+      type: String,
+      enum: ["cash", "upi", "card"],
+      default: "cash",
+    },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 module.exports = mongoose.model("Order", orderSchema);
