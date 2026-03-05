@@ -22,6 +22,24 @@ router.get(
 // );
 router.post("/place", orderController.placeOrder);
 
+
+router.get(
+  "/pending",
+  protect,
+  authorizeRoles("admin"),
+  orderController.getPendingOrders
+);
+
+// ✅ PUBLIC: customer polling
+router.get("/public/:id", orderController.getPublicOrderStatus);
+
+// ADMIN: approve/reject
+router.patch("/:id/approve", protect, authorizeRoles("admin"), orderController.approveOrder);
+router.patch("/:id/reject", protect, authorizeRoles("admin"), orderController.rejectOrder);
+
+
+
+
 router.patch(
   "/:id/pay",
   protect,
@@ -43,6 +61,13 @@ router.patch(
   protect,
   authorizeRoles("admin"),
   orderController.updateActiveOrderCustomer,
+);
+
+router.delete(
+  "/:id",
+  protect,
+  authorizeRoles("admin"),
+  orderController.deleteOrder
 );
 
 module.exports = router;

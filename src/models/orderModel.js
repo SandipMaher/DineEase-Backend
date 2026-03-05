@@ -43,10 +43,11 @@ const orderSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["active", "paid", "cancelled"],
+      enum: ["pending", "active", "paid", "rejected", "cancelled"],
       default: "active",
       index: true,
     },
+    rejectReason: { type: String, default: "" },
 
     paymentMode: {
   type: String,
@@ -54,7 +55,12 @@ const orderSchema = new mongoose.Schema(
   default: "cash",
 },
 
-
+source: {
+  type: String,
+  enum: ["qr", "counter"],
+  default: "qr",
+  index: true,
+},
 
   },
   { timestamps: true }
