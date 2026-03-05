@@ -11,42 +11,38 @@ router.get(
   "/active/:tableId",
   protect,
   authorizeRoles("admin"),
-  orderController.getActiveOrderByTable
+  orderController.getActiveOrderByTable,
 );
 
-router.post(
-  "/place",
-  protect,
-  authorizeRoles("admin"),
-  orderController.placeOrder
-);
+// router.post(
+//   "/place",
+//   protect,
+//   authorizeRoles("admin"),
+//   orderController.placeOrder
+// );
+router.post("/place", orderController.placeOrder);
 
 router.patch(
   "/:id/pay",
   protect,
   authorizeRoles("admin"),
-  orderController.payOrder
+  orderController.payOrder,
 );
 
 router.get(
   "/:id",
   protect,
   authorizeRoles("admin"),
-  orderController.getOrderById
+  orderController.getOrderById,
 );
 
-router.get(
-  "/",
-  protect,
-  authorizeRoles("admin"),
-  orderController.getOrders
-);
+router.get("/", protect, authorizeRoles("admin"), orderController.getOrders);
 
 router.patch(
   "/active/:tableId/customer",
   protect,
   authorizeRoles("admin"),
-  orderController.updateActiveOrderCustomer
+  orderController.updateActiveOrderCustomer,
 );
 
 module.exports = router;
