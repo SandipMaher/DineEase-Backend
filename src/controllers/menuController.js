@@ -1,6 +1,7 @@
 const sharp = require("sharp");
 const fs = require("fs");
 const { Category, Dish } = require("../models/menuModel");
+const Table = require("../models/tableModel");
 /* ===============================
    CREATE CATEGORY
 ================================= */
@@ -73,13 +74,52 @@ exports.getCategories = async (req, res) => {
 /* ===============================
    GET PUBLIC CATEGORIES
 ================================= */
+// exports.getPublicCategories = async (req, res) => {
+//   try {
+//     const categories = await Category.find({
+//       isActive: true,
+//     }).sort({ createdAt: -1 });
+
+//     res.status(200).json(categories);
+//   } catch (error) {
+//     console.error("PUBLIC CATEGORY ERROR:", error);
+//     res.status(500).json({
+//       success: false,
+//       message: "Server error",
+//     });
+//   }
+// };
+
 exports.getPublicCategories = async (req, res) => {
   try {
+    const { tableId } = req.query;
+
+    if (!tableId) {
+      return res.status(400).json({
+        success: false,
+        message: "tableId is required",
+      });
+    }
+
+    const table = await Table.findById(tableId);
+
+    if (!table) {
+      return res.status(404).json({
+        success: false,
+        message: "Table not found",
+      });
+    }
+
     const categories = await Category.find({
+      ownerId: table.ownerId,
       isActive: true,
     }).sort({ createdAt: -1 });
 
-    res.status(200).json(categories);
+    res.status(200).json({
+      success: true,
+      data: categories,
+    });
+
   } catch (error) {
     console.error("PUBLIC CATEGORY ERROR:", error);
     res.status(500).json({
@@ -88,7 +128,6 @@ exports.getPublicCategories = async (req, res) => {
     });
   }
 };
-
 /* ===============================
    DELETE CATEGORY
 ================================= */
@@ -132,9 +171,7 @@ exports.deleteCategory = async (req, res) => {
   }
 };
 
-/* ===============================
-   CREATE DISH
-================================= */
+
 /* ===============================
    CREATE DISH
 ================================= */
@@ -339,16 +376,60 @@ if (search) {
 /* ===============================
    GET PUBLIC DISHES (CUSTOMER)
 ================================= */
+// exports.getPublicDishes = async (req, res) => {
+//   try {
+//     const dishes = await Dish.find({
+//       isDeleted: false,
+//       isAvailable: true,
+//     })
+//       .populate("categoryId", "name")
+//       .sort({ createdAt: -1 });
+
+//     res.status(200).json(dishes);
+//   } catch (error) {
+//     console.error("PUBLIC DISH ERROR:", error);
+//     res.status(500).json({
+//       success: false,
+//       message: "Server error",
+//     });
+//   }
+// };
+
 exports.getPublicDishes = async (req, res) => {
   try {
+    const { tableId } = req.query;
+
+    if (!tableId) {
+      return res.status(400).json({
+        success: false,
+        message: "tableId is required",
+      });
+    }
+
+    // 1️⃣ Find table
+    const table = await Table.findById(tableId);
+
+    if (!table) {
+      return res.status(404).json({
+        success: false,
+        message: "Table not found",
+      });
+    }
+
+    // 2️⃣ Fetch dishes only for this owner
     const dishes = await Dish.find({
+      ownerId: table.ownerId,
       isDeleted: false,
       isAvailable: true,
     })
       .populate("categoryId", "name")
       .sort({ createdAt: -1 });
 
-    res.status(200).json(dishes);
+    res.status(200).json({
+      success: true,
+      data: dishes,
+    });
+
   } catch (error) {
     console.error("PUBLIC DISH ERROR:", error);
     res.status(500).json({
