@@ -111,3 +111,36 @@ exports.loginAdmin = async (req, res, next) => {
     next(err);
   }
 };
+
+
+// GET /api/admin/profile
+exports.getAdminProfile = async (req, res, next) => {
+  try {
+    const admin = await Admin.findById(req.user.id).select(
+      "name email restroname phone city address typeofrole"
+    );
+
+    if (!admin) {
+      return res.status(404).json({
+        success: false,
+        message: "Admin not found",
+      });
+    }
+
+    return res.json({
+      success: true,
+      admin: {
+        id: admin._id,
+        name: admin.name,
+        email: admin.email,
+        restroname: admin.restroname,
+        phone: admin.phone,
+        city: admin.city,
+        address: admin.address,
+        typeofrole: admin.typeofrole,
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
