@@ -14,14 +14,7 @@ router.get(
   orderController.getActiveOrderByTable,
 );
 
-// router.post(
-//   "/place",
-//   protect,
-//   authorizeRoles("admin"),
-//   orderController.placeOrder
-// );
 router.post("/place", orderController.placeOrder);
-
 
 router.get(
   "/pending",
@@ -36,9 +29,6 @@ router.get("/public/:id", orderController.getPublicOrderStatus);
 // ADMIN: approve/reject
 router.patch("/:id/approve", protect, authorizeRoles("admin"), orderController.approveOrder);
 router.patch("/:id/reject", protect, authorizeRoles("admin"), orderController.rejectOrder);
-
-
-
 
 router.patch(
   "/:id/pay",

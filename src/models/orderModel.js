@@ -4,7 +4,6 @@ const orderSchema = new mongoose.Schema(
   {
     orderNumber: {
       type: String,
-      unique: true,
       index: true,
     },
 
@@ -71,5 +70,9 @@ source: {
   },
   { timestamps: true },
 );
+
+// This ensures order numbers are unique PER RESTAURANT, not globally
+orderSchema.index({ ownerId: 1, orderNumber: 1 }, { unique: true });
+
 
 module.exports = mongoose.model("Order", orderSchema);

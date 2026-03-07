@@ -1,11 +1,11 @@
 const Order = require("../models/orderModel");
 const Table = require("../models/tableModel");
 
-
 /* ===============================
-   GENERATE ORDER NUMBER
+   GENERATE ORDER NUMBER (PER RESTAURANT)
 ================================= */
 async function generateOrderNumber(ownerId) {
+  // Find the last order for THIS SPECIFIC owner/restaurant
   const lastOrder = await Order.findOne({ ownerId })
     .sort({ createdAt: -1 })
     .select("orderNumber");
@@ -13,6 +13,7 @@ async function generateOrderNumber(ownerId) {
   let next = 1;
 
   if (lastOrder && lastOrder.orderNumber) {
+    // Extract the number part (e.g., from "ORD-0001" get 1)
     const lastNum = parseInt(lastOrder.orderNumber.split("-")[1]);
     next = lastNum + 1;
   }
@@ -42,10 +43,8 @@ function mergeOrderItems(existingItems = [], newItems = []) {
     if (map.has(key)) {
       const oldItem = map.get(key);
       oldItem.qty += item.qty || 0;
-
       oldItem.name = item.name ?? oldItem.name;
       oldItem.price = item.price ?? oldItem.price;
-
       map.set(key, oldItem);
     } else {
       map.set(key, {
@@ -59,10 +58,6 @@ function mergeOrderItems(existingItems = [], newItems = []) {
 
   return Array.from(map.values());
 }
-
-
-
-
 
 /**
  * GET /api/orders/active/:tableId
@@ -89,46 +84,6 @@ exports.getActiveOrderByTable = async (req, res) => {
  * POST /api/orders/place
  * Creates or updates active order for table
  */
-// exports.placeOrder = async (req, res) => {
-//   try {
-//     const ownerId = req.user?._id || "customer";
-//     const { tableId, items, customerName, customerPhone } = req.body;
-
-//     if (!tableId) {
-//       return res.status(400).json({ success: false, message: "tableId is required" });
-//     }
-
-//     if (!Array.isArray(items) || items.length === 0) {
-//       return res.status(400).json({ success: false, message: "items are required" });
-//     }
-
-//     let order = await Order.findOne({ tableId, status: "active" });
-
-//     if (!order) {
-//       order = await Order.create({
-//         // ownerId,
-//         tableId,
-//         items,
-//         customerName,
-//         customerPhone,
-//         status: "active",
-//       });
-//     } else {
-//       order.items = items;
-
-//       // ✅ update customer details if provided
-//       if (customerName) order.customerName = customerName;
-//       if (customerPhone) order.customerPhone = customerPhone;
-
-//       await order.save();
-//     }
-
-//     return res.status(200).json({ success: true, data: order });
-//   } catch (err) {
-//     return res.status(500).json({ success: false, message: err.message });
-//   }
-// };
-
 exports.placeOrder = async (req, res) => {
   try {
     const { tableId, items, customerName, customerPhone, source } = req.body;
@@ -162,14 +117,14 @@ exports.placeOrder = async (req, res) => {
     let order = null;
 
     if (orderSource === "qr") {
-      // ✅ QR customer can update pending OR active order
+      // QR customer can update pending OR active order
       order = await Order.findOne({
         ownerId,
         tableId,
         status: { $in: ["pending", "active"] },
       }).sort({ createdAt: -1 });
     } else {
-      // ✅ Counter updates active order only
+      // Counter updates active order only
       order = await Order.findOne({
         ownerId,
         tableId,
@@ -178,28 +133,55 @@ exports.placeOrder = async (req, res) => {
     }
 
     if (!order) {
-      const orderNumber = await generateOrderNumber(ownerId);
+      // TRY TO CREATE ORDER WITH RETRY LOGIC (for race conditions)
+      let retries = 3;
+      let lastError = null;
+      
+      while (retries > 0) {
+        try {
+          const orderNumber = await generateOrderNumber(ownerId);
 
-      order = await Order.create({
-        orderNumber,
-        ownerId,
-        tableId,
-        items,
-        customerName,
-        customerPhone,
-        status: orderSource === "counter" ? "active" : "pending",
-        source: orderSource,
-        rejectReason: "",
-      });
+          order = await Order.create({
+            orderNumber,
+            ownerId,
+            tableId,
+            items,
+            customerName,
+            customerPhone,
+            status: orderSource === "counter" ? "active" : "pending",
+            source: orderSource,
+            rejectReason: "",
+          });
+          
+          // Success - break out of retry loop
+          break;
+        } catch (err) {
+          lastError = err;
+          
+          // Check if it's a duplicate key error (E11000)
+          if (err.code === 11000 && err.message.includes('orderNumber')) {
+            retries--;
+            // Wait a tiny bit before retrying
+            await new Promise(resolve => setTimeout(resolve, 100));
+          } else {
+            // If it's not a duplicate key error, throw immediately
+            throw err;
+          }
+        }
+      }
+      
+      // If we exhausted retries, throw the last error
+      if (retries === 0 && !order) {
+        throw lastError || new Error("Failed to create order after retries");
+      }
     } else {
-      // ✅ merge old + new items
+      // Merge old + new items
       order.items = mergeOrderItems(order.items, items);
 
       if (customerName) order.customerName = customerName;
       if (customerPhone) order.customerPhone = customerPhone;
 
-      // keep current active order active
-      // keep pending order pending
+      // Keep current active order active, keep pending order pending
       if (order.status === "rejected" || order.status === "cancelled" || order.status === "paid") {
         order.status = orderSource === "counter" ? "active" : "pending";
       }
@@ -221,8 +203,6 @@ exports.placeOrder = async (req, res) => {
     });
   }
 };
-
-
 
 // PATCH /api/orders/:id/approve (ADMIN)
 exports.approveOrder = async (req, res) => {
@@ -311,11 +291,6 @@ exports.getPendingOrders = async (req, res) => {
   }
 };
 
-
-
-
-
-
 /**
  * PATCH /api/orders/:id/pay
  * Marks order paid -> table becomes free
@@ -325,7 +300,6 @@ exports.payOrder = async (req, res) => {
     const ownerId = req.user._id;
     const { id } = req.params;
     const { paymentMode } = req.body;
-
 
     const order = await Order.findOneAndUpdate(
       { _id: id, ownerId },
