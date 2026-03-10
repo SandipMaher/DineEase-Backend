@@ -521,8 +521,7 @@ exports.deleteDish = async (req, res) => {
       });
     }
 
-    dish.isDeleted = true;
-    await dish.save();
+    await dish.deleteOne();
 
     res.status(200).json({
       success: true,
