@@ -1,5 +1,7 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const fs = require("fs");
+const path = require("path");
 const Admin = require("../models/adminModel");
 
 function signToken(adminId) {
@@ -7,6 +9,8 @@ function signToken(adminId) {
     expiresIn: "7d",
   });
 }
+
+
 
 // POST /api/admin/register
 exports.registerAdmin = async (req, res, next) => {
@@ -117,7 +121,7 @@ exports.loginAdmin = async (req, res, next) => {
 exports.getAdminProfile = async (req, res, next) => {
   try {
     const admin = await Admin.findById(req.user.id).select(
-      "name email restroname phone city address typeofrole"
+      "name email restroname phone city address logo typeofrole"
     );
 
     if (!admin) {
@@ -126,6 +130,9 @@ exports.getAdminProfile = async (req, res, next) => {
         message: "Admin not found",
       });
     }
+
+        res.set("Cache-Control", "no-store");
+    res.set("Pragma", "no-cache");
 
     return res.json({
       success: true,
@@ -138,8 +145,96 @@ exports.getAdminProfile = async (req, res, next) => {
         city: admin.city,
         address: admin.address,
         typeofrole: admin.typeofrole,
+        logo: admin.logo || "",  
       },
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// PUT /api/admin/profile
+exports.updateAdminProfile = async (req, res, next) => {
+  try {
+    console.log("BODY:", req.body);
+    console.log("FILE:", req.file);
+    console.log("USER:", req.user);
+
+    const { name, restroname, phone, city, address } = req.body;
+
+    const updates = {};
+    if (name) updates.name = name.trim();
+    if (restroname) updates.restroname = restroname.trim();
+    if (phone) updates.phone = phone.trim();
+    if (city) updates.city = city.trim();
+    if (address) updates.address = address.trim();
+
+    if (req.file) {
+      const existing = await Admin.findById(req.user.id).select("logo");
+
+      if (existing?.logo) {
+        const oldPath = path.join(__dirname, "..", "uploads", path.basename(existing.logo));
+        if (fs.existsSync(oldPath)) {
+          fs.unlinkSync(oldPath);
+        }
+      }
+
+      updates.logo = `/uploads/${req.file.filename}`;
+    }
+
+    const admin = await Admin.findByIdAndUpdate(
+      req.user.id,
+      { $set: updates },
+      { new: true, runValidators: true }
+    ).select("name email restroname phone city address logo typeofrole");
+
+    if (!admin) {
+      return res.status(404).json({
+        success: false,
+        message: "Admin not found",
+      });
+    }
+
+    return res.json({
+      success: true,
+      message: "Profile updated successfully",
+      admin,
+    });
+  } catch (err) {
+    console.error("updateAdminProfile error:", err);
+    next(err);
+  }
+};
+
+// PUT /api/admin/change-password
+exports.changePassword = async (req, res, next) => {
+  try {
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({ success: false, message: "Both fields are required" });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({ success: false, message: "Password must be at least 6 characters" });
+    }
+
+    // Fetch admin WITH password (select: false by default)
+    const admin = await Admin.findById(req.user.id).select("+password");
+    if (!admin) {
+      return res.status(404).json({ success: false, message: "Admin not found" });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, admin.password);
+    if (!isMatch) {
+      return res.status(401).json({ success: false, message: "Current password is incorrect" });
+    }
+
+    const salt = await bcrypt.genSalt(10);
+    admin.password = await bcrypt.hash(newPassword, salt);
+    await admin.save();
+
+    return res.json({ success: true, message: "Password changed successfully" });
   } catch (err) {
     next(err);
   }
