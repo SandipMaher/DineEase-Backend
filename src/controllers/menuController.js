@@ -231,7 +231,7 @@ exports.createDish = async (req, res) => {
       if (
         (videoFile.mimetype === "model/gltf-binary" ||
           videoFile.mimetype === "application/octet-stream") &&
-        videoFile.size > 8 * 1024 * 1024
+        videoFile.size > 40 * 1024 * 1024
       ) {
         await fs.promises.unlink(videoFile.path);
         return res.status(400).json({
