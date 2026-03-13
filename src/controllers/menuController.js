@@ -266,32 +266,9 @@ exports.createDish = async (req, res) => {
     //   ? `/uploads/${req.files.video[0].filename}`
     //   : "";
 
-    let video = "";
+    let video = req.body.video || "";
 
-if (req.files?.video) {
-  const videoFile = req.files.video[0];
 
-  const fileBuffer = await fs.promises.readFile(videoFile.path);
-
-const safeName = videoFile.originalname.replace(/\s+/g, "-").toLowerCase();
-const fileName = `models/${Date.now()}-${safeName}`;
-
-  const { error } = await supabase.storage
-    .from("models")
-    .upload(fileName, fileBuffer, {
-      contentType: videoFile.mimetype,
-    });
-
-  if (error) {
-    throw error;
-  }
-
-  // public url
-  video = `${process.env.SUPABASE_URL}/storage/v1/object/public/${fileName}`;
-
-  // delete local temp file
-  await fs.promises.unlink(videoFile.path);
-}
 
     const dish = await Dish.create({
       name,
@@ -507,39 +484,9 @@ exports.updateDish = async (req, res) => {
     //   dish.video = `/uploads/${req.files.video[0].filename}`;
     // }
 
-    if (req.files?.video) {
-  const videoFile = req.files.video[0];
-
-  const fileBuffer = await fs.promises.readFile(videoFile.path);
-const safeName = videoFile.originalname.replace(/\s+/g, "-").toLowerCase();
-const fileName = `models/${Date.now()}-${safeName}`;
-  const { error } = await supabase.storage
-    .from("models")
-    .upload(fileName, fileBuffer, {
-      contentType: videoFile.mimetype,
-    });
-
-  if (error) throw error;
-
-  dish.video = `${process.env.SUPABASE_URL}/storage/v1/object/public/${fileName}`;
-
-  await fs.promises.unlink(videoFile.path);
+   if (req.body.video) {
+  dish.video = req.body.video;
 }
-
-    await dish.save();
-
-    res.status(200).json({
-      success: true,
-      data: dish,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
-};
-
 /* ===============================
    DELETE DISH
 ================================= */
