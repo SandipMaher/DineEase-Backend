@@ -1,7 +1,6 @@
 const sharp = require("sharp");
 const fs = require("fs");
 const { Category, Dish } = require("../models/menuModel");
-const supabase = require("../config/supabase");
 const Table = require("../models/tableModel");
 /* ===============================
    CREATE CATEGORY
@@ -266,32 +265,7 @@ exports.createDish = async (req, res) => {
     //   ? `/uploads/${req.files.video[0].filename}`
     //   : "";
 
-    let video = "";
-
-if (req.files?.video) {
-  const videoFile = req.files.video[0];
-
-  const fileBuffer = await fs.promises.readFile(videoFile.path);
-
-const safeName = videoFile.originalname.replace(/\s+/g, "-").toLowerCase();
-const fileName = `${Date.now()}-${safeName}`;
-
-  const { error } = await supabase.storage
-    .from("models")
-    .upload(fileName, fileBuffer, {
-      contentType: videoFile.mimetype,
-    });
-
-  if (error) {
-    throw error;
-  }
-
-  // public url
-video = `${process.env.SUPABASE_URL}/storage/v1/object/public/models/${fileName}`;
-
-  // delete local temp file
-  await fs.promises.unlink(videoFile.path);
-}
+let video = req.body.video || "";
 
     const dish = await Dish.create({
       name,
@@ -507,23 +481,8 @@ exports.updateDish = async (req, res) => {
     //   dish.video = `/uploads/${req.files.video[0].filename}`;
     // }
 
-    if (req.files?.video) {
-  const videoFile = req.files.video[0];
-
-  const fileBuffer = await fs.promises.readFile(videoFile.path);
-const safeName = videoFile.originalname.replace(/\s+/g, "-").toLowerCase();
-const fileName = `models/${Date.now()}-${safeName}`;
-  const { error } = await supabase.storage
-    .from("models")
-    .upload(fileName, fileBuffer, {
-      contentType: videoFile.mimetype,
-    });
-
-  if (error) throw error;
-
-  dish.video = `${process.env.SUPABASE_URL}/storage/v1/object/public/${fileName}`;
-
-  await fs.promises.unlink(videoFile.path);
+   if (req.body.video) {
+  dish.video = req.body.video;
 }
 
     await dish.save();
