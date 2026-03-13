@@ -265,7 +265,13 @@ exports.createDish = async (req, res) => {
     //   ? `/uploads/${req.files.video[0].filename}`
     //   : "";
 
+<<<<<<< HEAD
 let video = req.body.video || "";
+=======
+    let video = req.body.video || "";
+
+
+>>>>>>> sandip
 
     const dish = await Dish.create({
       name,
@@ -484,21 +490,6 @@ exports.updateDish = async (req, res) => {
    if (req.body.video) {
   dish.video = req.body.video;
 }
-
-    await dish.save();
-
-    res.status(200).json({
-      success: true,
-      data: dish,
-    });
-  } catch (error) {
-    res.status(500).json({
-      success: false,
-      message: error.message,
-    });
-  }
-};
-
 /* ===============================
    DELETE DISH
 ================================= */
