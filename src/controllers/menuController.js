@@ -479,13 +479,25 @@ exports.updateDish = async (req, res) => {
       dish.image = `/uploads/${optimizedName}`;
     }
 
-    // if (req.files?.video) {
-    //   dish.video = `/uploads/${req.files.video[0].filename}`;
-    // }
+    // 🔥 video now comes from frontend URL
+    if (req.body.video) {
+      dish.video = req.body.video;
+    }
 
-   if (req.body.video) {
-  dish.video = req.body.video;
-}
+    await dish.save();
+
+    res.status(200).json({
+      success: true,
+      data: dish,
+    });
+
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: error.message,
+    });
+  }
+};
 /* ===============================
    DELETE DISH
 ================================= */
