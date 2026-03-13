@@ -52,8 +52,9 @@ router.post(
   protect,
   authorizeRoles("admin"),
   upload.fields([
-    { name: "image", maxCount: 1 },
-  ]),
+  { name: "image", maxCount: 1 },
+  { name: "video", maxCount: 1 }
+]),
   menuController.createDish
 );
 
@@ -70,9 +71,10 @@ router.put(
   "/dish/:id",
   protect,
   authorizeRoles("admin"),
-  upload.fields([
-    {name : "image", maxCount:1},
-  ]),
+ upload.fields([
+  { name: "image", maxCount: 1 },
+  { name: "video", maxCount: 1 }
+]),
   menuController.updateDish
 );
 
