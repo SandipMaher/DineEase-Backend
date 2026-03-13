@@ -265,13 +265,9 @@ exports.createDish = async (req, res) => {
     //   ? `/uploads/${req.files.video[0].filename}`
     //   : "";
 
-<<<<<<< HEAD
-let video = req.body.video || "";
-=======
     let video = req.body.video || "";
 
 
->>>>>>> sandip
 
     const dish = await Dish.create({
       name,
