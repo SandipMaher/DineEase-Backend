@@ -274,7 +274,7 @@ if (req.files?.video) {
   const fileBuffer = await fs.promises.readFile(videoFile.path);
 
 const safeName = videoFile.originalname.replace(/\s+/g, "-").toLowerCase();
-const fileName = `models/${Date.now()}-${safeName}`;
+const fileName = `${Date.now()}-${safeName}`;
 
   const { error } = await supabase.storage
     .from("models")
@@ -287,7 +287,7 @@ const fileName = `models/${Date.now()}-${safeName}`;
   }
 
   // public url
-  video = `${process.env.SUPABASE_URL}/storage/v1/object/public/${fileName}`;
+video = `${process.env.SUPABASE_URL}/storage/v1/object/public/models/${fileName}`;
 
   // delete local temp file
   await fs.promises.unlink(videoFile.path);
