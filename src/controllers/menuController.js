@@ -1,6 +1,7 @@
 const sharp = require("sharp");
 const fs = require("fs");
 const { Category, Dish } = require("../models/menuModel");
+const supabase = require("../config/supabase");
 const Table = require("../models/tableModel");
 /* ===============================
    CREATE CATEGORY
@@ -70,7 +71,6 @@ exports.getCategories = async (req, res) => {
   }
 };
 
-
 /* ===============================
    GET PUBLIC CATEGORIES
 ================================= */
@@ -119,7 +119,6 @@ exports.getPublicCategories = async (req, res) => {
       success: true,
       data: categories,
     });
-
   } catch (error) {
     console.error("PUBLIC CATEGORY ERROR:", error);
     res.status(500).json({
@@ -154,7 +153,7 @@ exports.deleteCategory = async (req, res) => {
       },
       {
         $set: { isDeleted: true },
-      }
+      },
     );
 
     await Category.findByIdAndDelete(id);
@@ -170,7 +169,6 @@ exports.deleteCategory = async (req, res) => {
     });
   }
 };
-
 
 /* ===============================
    CREATE DISH
@@ -236,7 +234,7 @@ exports.createDish = async (req, res) => {
         await fs.promises.unlink(videoFile.path);
         return res.status(400).json({
           success: false,
-          message: "3D model must be under 8MB",
+          message: "3D model must be under 40MB",
         });
       }
     }
@@ -264,9 +262,36 @@ exports.createDish = async (req, res) => {
       image = `/uploads/${optimizedName}`;
     }
 
-    const video = req.files?.video
-      ? `/uploads/${req.files.video[0].filename}`
-      : "";
+    // const video = req.files?.video
+    //   ? `/uploads/${req.files.video[0].filename}`
+    //   : "";
+
+    let video = "";
+
+if (req.files?.video) {
+  const videoFile = req.files.video[0];
+
+  const fileBuffer = await fs.promises.readFile(videoFile.path);
+
+const safeName = videoFile.originalname.replace(/\s+/g, "-").toLowerCase();
+const fileName = `models/${Date.now()}-${safeName}`;
+
+  const { error } = await supabase.storage
+    .from("models")
+    .upload(fileName, fileBuffer, {
+      contentType: videoFile.mimetype,
+    });
+
+  if (error) {
+    throw error;
+  }
+
+  // public url
+  video = `${process.env.SUPABASE_URL}/storage/v1/object/public/${fileName}`;
+
+  // delete local temp file
+  await fs.promises.unlink(videoFile.path);
+}
 
     const dish = await Dish.create({
       name,
@@ -283,7 +308,6 @@ exports.createDish = async (req, res) => {
       success: true,
       data: dish,
     });
-
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -310,20 +334,20 @@ exports.getDishes = async (req, res) => {
 
     // 🔍 Search
     // 🔍 Search (Dish name OR Category name)
-if (search) {
-  // Find matching categories first
-  const matchedCategories = await Category.find({
-    ownerId: req.user.id,
-    name: { $regex: search, $options: "i" },
-  }).select("_id");
+    if (search) {
+      // Find matching categories first
+      const matchedCategories = await Category.find({
+        ownerId: req.user.id,
+        name: { $regex: search, $options: "i" },
+      }).select("_id");
 
-  const categoryIds = matchedCategories.map((c) => c._id);
+      const categoryIds = matchedCategories.map((c) => c._id);
 
-  filter.$or = [
-    { name: { $regex: search, $options: "i" } },
-    { categoryId: { $in: categoryIds } },
-  ];
-}
+      filter.$or = [
+        { name: { $regex: search, $options: "i" } },
+        { categoryId: { $in: categoryIds } },
+      ];
+    }
 
     // 📂 Category
     if (category) {
@@ -348,7 +372,7 @@ if (search) {
 
     const dishes = await Dish.find(
       filter,
-      "name price image isVeg isAvailable categoryId"
+      "name price image isVeg isAvailable categoryId",
     )
       .populate("categoryId", "name")
       .sort({ createdAt: -1 })
@@ -362,7 +386,6 @@ if (search) {
       totalPages: Math.ceil(total / limit),
       page,
     });
-
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -370,8 +393,6 @@ if (search) {
     });
   }
 };
-
-
 
 /* ===============================
    GET PUBLIC DISHES (CUSTOMER)
@@ -429,7 +450,6 @@ exports.getPublicDishes = async (req, res) => {
       success: true,
       data: dishes,
     });
-
   } catch (error) {
     console.error("PUBLIC DISH ERROR:", error);
     res.status(500).json({
@@ -466,26 +486,45 @@ exports.updateDish = async (req, res) => {
     dish.categoryId = categoryId;
     dish.isVeg = isVeg;
 
-   if (req.files?.image) {
-  const imageFile = req.files.image[0];
+    if (req.files?.image) {
+      const imageFile = req.files.image[0];
 
-  const optimizedName = `icon-${imageFile.filename}.webp`;
-  const optimizedPath = `uploads/${optimizedName}`;
+      const optimizedName = `icon-${imageFile.filename}.webp`;
+      const optimizedPath = `uploads/${optimizedName}`;
 
-  const buffer = await sharp(imageFile.path)
-    .resize(200, 200)
-    .webp({ quality: 60 })
-    .toBuffer();
+      const buffer = await sharp(imageFile.path)
+        .resize(200, 200)
+        .webp({ quality: 60 })
+        .toBuffer();
 
-  await fs.promises.writeFile(optimizedPath, buffer);
-  await fs.promises.unlink(imageFile.path);
+      await fs.promises.writeFile(optimizedPath, buffer);
+      await fs.promises.unlink(imageFile.path);
 
-  dish.image = `/uploads/${optimizedName}`;
-}
+      dish.image = `/uploads/${optimizedName}`;
+    }
+
+    // if (req.files?.video) {
+    //   dish.video = `/uploads/${req.files.video[0].filename}`;
+    // }
 
     if (req.files?.video) {
-      dish.video = `/uploads/${req.files.video[0].filename}`;
-    }
+  const videoFile = req.files.video[0];
+
+  const fileBuffer = await fs.promises.readFile(videoFile.path);
+const safeName = videoFile.originalname.replace(/\s+/g, "-").toLowerCase();
+const fileName = `models/${Date.now()}-${safeName}`;
+  const { error } = await supabase.storage
+    .from("models")
+    .upload(fileName, fileBuffer, {
+      contentType: videoFile.mimetype,
+    });
+
+  if (error) throw error;
+
+  dish.video = `${process.env.SUPABASE_URL}/storage/v1/object/public/${fileName}`;
+
+  await fs.promises.unlink(videoFile.path);
+}
 
     await dish.save();
 
@@ -493,7 +532,6 @@ exports.updateDish = async (req, res) => {
       success: true,
       data: dish,
     });
-
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -573,8 +611,6 @@ exports.toggleDishAvailability = async (req, res) => {
   }
 };
 
-
-
 /* ===============================
    GET PUBLIC MENU (ALL DATA)
    restaurant + table + categories + dishes
@@ -592,7 +628,7 @@ exports.getPublicMenu = async (req, res) => {
     }
 
     // 1️⃣ Find table
-    const table = await Table.findById(tableId).populate("ownerId");
+    const table = await Table.findById(tableId).populate("ownerId", "restroname logo city address");
 
     if (!table) {
       return res.status(404).json({
@@ -622,12 +658,14 @@ exports.getPublicMenu = async (req, res) => {
       success: true,
       data: {
         restaurantName: table.ownerId.restroname,
+        restaurantLogo: table.ownerId.logo || "",
+        restaurantLocation: table.ownerId.city || "",
+
         tableNumber: table.tableNumber,
         categories,
         dishes,
       },
     });
-
   } catch (error) {
     console.error("PUBLIC MENU ERROR:", error);
     res.status(500).json({

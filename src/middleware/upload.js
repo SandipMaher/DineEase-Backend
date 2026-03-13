@@ -73,6 +73,7 @@ const fileFilter = (req, file, cb) => {
     "image/png",
     "image/webp",
     "image/avif",
+    "image/svg+xml",
     "video/mp4",
     "video/webm",
     "video/quicktime",
