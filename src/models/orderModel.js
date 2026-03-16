@@ -67,6 +67,10 @@ source: {
   index: true,
 },
 
+  gstRate:     { type: Number, default: 5 },
+  gstAmount:   { type: Number, default: 0 },
+  totalAmount: { type: Number, default: 0 },
+
   },
   { timestamps: true },
 );
