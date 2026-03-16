@@ -552,7 +552,7 @@ exports.deleteDish = async (req, res) => {
         const fileName = dish.video.split("/").pop(); 
 
         const { error } = await supabase.storage
-          .from("menu-models") 
+          .from("models") 
           .remove([fileName]);
 
         if (error) {
