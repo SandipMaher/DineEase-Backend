@@ -141,6 +141,7 @@ exports.placeOrder = async (req, res) => {
         try {
           const orderNumber = await generateOrderNumber(ownerId);
 
+          const totals = calculateGST(items);
           order = await Order.create({
             orderNumber,
             ownerId,
@@ -151,6 +152,7 @@ exports.placeOrder = async (req, res) => {
             status: orderSource === "counter" ? "active" : "pending",
             source: orderSource,
             rejectReason: "",
+            ...totals,
           });
           
           // Success - break out of retry loop
@@ -177,6 +179,11 @@ exports.placeOrder = async (req, res) => {
     } else {
       // Merge old + new items
       order.items = mergeOrderItems(order.items, items);
+
+      const totals = calculateGST(order.items);
+order.gstRate    = totals.gstRate;
+order.gstAmount  = totals.gstAmount;
+order.totalAmount = totals.totalAmount;
 
       if (customerName) order.customerName = customerName;
       if (customerPhone) order.customerPhone = customerPhone;
@@ -403,3 +410,13 @@ exports.deleteOrder = async (req, res) => {
     });
   }
 };
+
+/**
+ *GST Calulation
+ */
+function calculateGST(items, gstRate = 5) {
+  const subtotal  = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const gstAmount = Math.round(subtotal * (gstRate / 100));
+  const totalAmount = subtotal + gstAmount;
+  return { gstRate, gstAmount, totalAmount };
+}
