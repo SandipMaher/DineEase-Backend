@@ -221,14 +221,10 @@ exports.deleteCategory = async (req, res) => {
       }
     }
 
-    await Dish.updateMany(
-      {
-        categoryId: id,
-        ownerId: req.user.id,
-        isDeleted: false,
-      },
-      { $set: { isDeleted: true } }
-    );
+    await Dish.deleteMany({
+      categoryId: id,
+      ownerId: req.user.id,
+    });
 
     await Category.findByIdAndDelete(id);
 
@@ -236,7 +232,6 @@ exports.deleteCategory = async (req, res) => {
       success: true,
       message: "Category and related dishes deleted successfully",
     });
-
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -244,7 +239,6 @@ exports.deleteCategory = async (req, res) => {
     });
   }
 };
-
 
 /* ===============================
    CREATE DISH
@@ -343,8 +337,6 @@ exports.createDish = async (req, res) => {
     //   : "";
 
     let video = req.body.video || "";
-
-
 
     const dish = await Dish.create({
       name,
@@ -557,28 +549,27 @@ exports.updateDish = async (req, res) => {
     }
 
     // 🔥 video now comes from frontend URL
-  if (req.body.video) {
-  try {
-    // delete old GLB if exists
-    if (dish.video) {
-      const oldFileName = new URL(dish.video).pathname.split("/").pop();
+    if (req.body.video) {
+      try {
+        // delete old GLB if exists
+        if (dish.video) {
+          const oldFileName = new URL(dish.video).pathname.split("/").pop();
 
-      const { error } = await supabase.storage
-        .from("models")
-        .remove([oldFileName]);
+          const { error } = await supabase.storage
+            .from("models")
+            .remove([oldFileName]);
 
-      if (error) {
-        console.warn("Old GLB delete failed:", error.message);
+          if (error) {
+            console.warn("Old GLB delete failed:", error.message);
+          }
+        }
+
+        // save new GLB URL
+        dish.video = req.body.video;
+      } catch (err) {
+        console.log("GLB update error:", err.message);
       }
     }
-
-    // save new GLB URL
-    dish.video = req.body.video;
-
-  } catch (err) {
-    console.log("GLB update error:", err.message);
-  }
-}
 
     await dish.save();
 
@@ -586,7 +577,6 @@ exports.updateDish = async (req, res) => {
       success: true,
       data: dish,
     });
-
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -644,10 +634,10 @@ exports.deleteDish = async (req, res) => {
 
     if (dish.video) {
       try {
-        const fileName = dish.video.split("/").pop(); 
+        const fileName = dish.video.split("/").pop();
 
         const { error } = await supabase.storage
-          .from("models") 
+          .from("models")
           .remove([fileName]);
 
         if (error) {
@@ -671,7 +661,6 @@ exports.deleteDish = async (req, res) => {
       success: true,
       message: "Dish deleted successfully",
     });
-
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -734,7 +723,10 @@ exports.getPublicMenu = async (req, res) => {
     }
 
     // 1️⃣ Find table
-    const table = await Table.findById(tableId).populate("ownerId", "restroname logo city address");
+    const table = await Table.findById(tableId).populate(
+      "ownerId",
+      "restroname logo city address",
+    );
 
     if (!table) {
       return res.status(404).json({
