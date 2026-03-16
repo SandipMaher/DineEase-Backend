@@ -130,6 +130,46 @@ exports.getPublicCategories = async (req, res) => {
 /* ===============================
    DELETE CATEGORY
 ================================= */
+// exports.deleteCategory = async (req, res) => {
+//   try {
+//     const { id } = req.params;
+
+//     const category = await Category.findOne({
+//       _id: id,
+//       ownerId: req.user.id,
+//     });
+
+//     if (!category) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Category not found",
+//       });
+//     }
+//     await Dish.updateMany(
+//       {
+//         categoryId: id,
+//         ownerId: req.user.id,
+//         isDeleted: false,
+//       },
+//       {
+//         $set: { isDeleted: true },
+//       },
+//     );
+
+//     await Category.findByIdAndDelete(id);
+
+//     res.status(200).json({
+//       success: true,
+//       message: "Category and related dishes deleted successfully",
+//     });
+//   } catch (error) {
+//     res.status(500).json({
+//       success: false,
+//       message: "Server error",
+//     });
+//   }
+// };
+
 exports.deleteCategory = async (req, res) => {
   try {
     const { id } = req.params;
@@ -145,15 +185,49 @@ exports.deleteCategory = async (req, res) => {
         message: "Category not found",
       });
     }
+
+    /* ===============================
+       FIND DISHES IN CATEGORY
+    =============================== */
+
+    const dishes = await Dish.find({
+      categoryId: id,
+      ownerId: req.user.id,
+      isDeleted: false,
+    });
+
+    for (const dish of dishes) {
+      if (dish.video) {
+        try {
+          const fileName = new URL(dish.video).pathname.split("/").pop();
+
+          const { error } = await supabase.storage
+            .from("models")
+            .remove([fileName]);
+
+          if (error) {
+            console.warn("GLB delete failed:", error.message);
+          }
+        } catch (err) {
+          console.log("GLB delete error:", err.message);
+        }
+      }
+
+      if (dish.image) {
+        const imagePath = `.${dish.image}`;
+        if (fs.existsSync(imagePath)) {
+          fs.unlinkSync(imagePath);
+        }
+      }
+    }
+
     await Dish.updateMany(
       {
         categoryId: id,
         ownerId: req.user.id,
         isDeleted: false,
       },
-      {
-        $set: { isDeleted: true },
-      },
+      { $set: { isDeleted: true } }
     );
 
     await Category.findByIdAndDelete(id);
@@ -162,6 +236,7 @@ exports.deleteCategory = async (req, res) => {
       success: true,
       message: "Category and related dishes deleted successfully",
     });
+
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -169,6 +244,7 @@ exports.deleteCategory = async (req, res) => {
     });
   }
 };
+
 
 /* ===============================
    CREATE DISH
@@ -481,9 +557,28 @@ exports.updateDish = async (req, res) => {
     }
 
     // 🔥 video now comes from frontend URL
-    if (req.body.video) {
-      dish.video = req.body.video;
+  if (req.body.video) {
+  try {
+    // delete old GLB if exists
+    if (dish.video) {
+      const oldFileName = new URL(dish.video).pathname.split("/").pop();
+
+      const { error } = await supabase.storage
+        .from("models")
+        .remove([oldFileName]);
+
+      if (error) {
+        console.warn("Old GLB delete failed:", error.message);
+      }
     }
+
+    // save new GLB URL
+    dish.video = req.body.video;
+
+  } catch (err) {
+    console.log("GLB update error:", err.message);
+  }
+}
 
     await dish.save();
 
