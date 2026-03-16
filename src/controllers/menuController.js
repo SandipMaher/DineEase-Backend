@@ -2,6 +2,7 @@ const sharp = require("sharp");
 const fs = require("fs");
 const { Category, Dish } = require("../models/menuModel");
 const Table = require("../models/tableModel");
+const supabase = require("../config/supabase");
 /* ===============================
    CREATE CATEGORY
 ================================= */
@@ -501,6 +502,35 @@ exports.updateDish = async (req, res) => {
 /* ===============================
    DELETE DISH
 ================================= */
+// exports.deleteDish = async (req, res) => {
+//   try {
+//     const { id } = req.params;
+
+//     const dish = await Dish.findOne({
+//       _id: id,
+//       ownerId: req.user.id,
+//     });
+
+//     if (!dish) {
+//       return res.status(404).json({
+//         success: false,
+//         message: "Dish not found",
+//       });
+//     }
+
+//     await dish.deleteOne();
+
+//     res.status(200).json({
+//       success: true,
+//       message: "Dish deleted successfully",
+//     });
+//   } catch (error) {
+//     res.status(500).json({
+//       success: false,
+//       message: "Server error",
+//     });
+//   }
+// };
 exports.deleteDish = async (req, res) => {
   try {
     const { id } = req.params;
@@ -517,12 +547,36 @@ exports.deleteDish = async (req, res) => {
       });
     }
 
+    if (dish.video) {
+      try {
+        const fileName = dish.video.split("/").pop(); 
+
+        const { error } = await supabase.storage
+          .from("menu-models") 
+          .remove([fileName]);
+
+        if (error) {
+          console.warn("Supabase delete error:", error.message);
+        }
+      } catch (err) {
+        console.log("File delete failed:", err.message);
+      }
+    }
+
+    if (dish.image) {
+      const imagePath = `.${dish.image}`;
+      if (fs.existsSync(imagePath)) {
+        fs.unlinkSync(imagePath);
+      }
+    }
+
     await dish.deleteOne();
 
     res.status(200).json({
       success: true,
       message: "Dish deleted successfully",
     });
+
   } catch (error) {
     res.status(500).json({
       success: false,
@@ -530,7 +584,6 @@ exports.deleteDish = async (req, res) => {
     });
   }
 };
-
 /* ===============================
    TOGGLE DISH AVAILABILITY
 ================================= */
