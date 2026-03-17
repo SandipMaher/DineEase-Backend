@@ -213,12 +213,21 @@ exports.deleteCategory = async (req, res) => {
         }
       }
 
-      if (dish.image) {
-        const imagePath = `.${dish.image}`;
-        if (fs.existsSync(imagePath)) {
-          fs.unlinkSync(imagePath);
-        }
-      }
+     if (dish.image) {
+  try {
+    const fileName = dish.image.split("/").pop();
+
+    const { error } = await supabase.storage
+      .from("images")
+      .remove([fileName]);
+
+    if (error) {
+      console.warn("Image delete failed:", error.message);
+    }
+  } catch (err) {
+    console.log("Image delete error:", err.message);
+  }
+}
     }
 
     await Dish.deleteMany({
@@ -266,19 +275,6 @@ exports.createDish = async (req, res) => {
       });
     }
 
-    // 🔥 🔥 🔥 ADD SIZE VALIDATION HERE 🔥 🔥 🔥
-
-    if (req.files?.image) {
-      const imageFile = req.files.image[0];
-
-      if (imageFile.size > 3 * 1024 * 1024) {
-        await fs.promises.unlink(imageFile.path);
-        return res.status(400).json({
-          success: false,
-          message: "Image must be under 3MB",
-        });
-      }
-    }
 
     if (req.files?.video) {
       const videoFile = req.files.video[0];
@@ -309,34 +305,11 @@ exports.createDish = async (req, res) => {
       }
     }
 
-    // ===============================
-    // IMAGE PROCESSING
-    // ===============================
-
-    let image = "";
-
-    if (req.files?.image) {
-      const imageFile = req.files.image[0];
-
-      const optimizedName = `icon-${imageFile.filename}.webp`;
-      const optimizedPath = `uploads/${optimizedName}`;
-
-      const buffer = await sharp(imageFile.path)
-        .resize(200, 200)
-        .webp({ quality: 60 })
-        .toBuffer();
-
-      await fs.promises.writeFile(optimizedPath, buffer);
-      await fs.promises.unlink(imageFile.path);
-
-      image = `/uploads/${optimizedName}`;
-    }
-
     // const video = req.files?.video
     //   ? `/uploads/${req.files.video[0].filename}`
     //   : "";
-
-    let video = req.body.video || "";
+    const image = req.body.image || "";
+    const video = req.body.video || "";
 
     const dish = await Dish.create({
       name,
@@ -531,22 +504,28 @@ exports.updateDish = async (req, res) => {
     dish.categoryId = categoryId;
     dish.isVeg = isVeg;
 
-    if (req.files?.image) {
-      const imageFile = req.files.image[0];
+// 🔥 image now comes from frontend URL
+if (req.body.image) {
+  try {
+    // delete old image from Supabase
+    if (dish.image) {
+      const oldFileName = dish.image.split("/").pop();
 
-      const optimizedName = `icon-${imageFile.filename}.webp`;
-      const optimizedPath = `uploads/${optimizedName}`;
+      const { error } = await supabase.storage
+        .from("images")
+        .remove([oldFileName]);
 
-      const buffer = await sharp(imageFile.path)
-        .resize(200, 200)
-        .webp({ quality: 60 })
-        .toBuffer();
-
-      await fs.promises.writeFile(optimizedPath, buffer);
-      await fs.promises.unlink(imageFile.path);
-
-      dish.image = `/uploads/${optimizedName}`;
+      if (error) {
+        console.warn("Old image delete failed:", error.message);
+      }
     }
+
+    // save new image URL
+    dish.image = req.body.image;
+  } catch (err) {
+    console.log("Image update error:", err.message);
+  }
+}
 
     // 🔥 video now comes from frontend URL
     if (req.body.video) {
@@ -649,11 +628,20 @@ exports.deleteDish = async (req, res) => {
     }
 
     if (dish.image) {
-      const imagePath = `.${dish.image}`;
-      if (fs.existsSync(imagePath)) {
-        fs.unlinkSync(imagePath);
-      }
+  try {
+    const fileName = dish.image.split("/").pop();
+
+    const { error } = await supabase.storage
+      .from("images")
+      .remove([fileName]);
+
+    if (error) {
+      console.warn("Image delete error:", error.message);
     }
+  } catch (err) {
+    console.log("Image delete failed:", err.message);
+  }
+}
 
     await dish.deleteOne();
 
