@@ -3,6 +3,8 @@ const jwt = require("jsonwebtoken");
 const fs = require("fs");
 const path = require("path");
 const Admin = require("../models/adminModel");
+const supabase = require("../config/supabase");
+
 
 function signToken(adminId) {
   return jwt.sign({ id: adminId, role: "admin" }, process.env.JWT_SECRET, {
@@ -170,10 +172,12 @@ exports.updateAdminProfile = async (req, res, next) => {
     if (address) updates.address = address.trim();
 
 if (req.body.logo) {
+  console.log("Incoming logo:", req.body.logo);
+  updates.logo = req.body.logo; 
+
   try {
     const existing = await Admin.findById(req.user.id).select("logo");
 
-    // 🔥 delete old logo from Supabase
     if (existing?.logo) {
       const oldFileName = existing.logo.split("/").pop();
 
@@ -185,11 +189,8 @@ if (req.body.logo) {
         console.warn("Old logo delete failed:", error.message);
       }
     }
-
-    // ✅ save new logo URL
-    updates.logo = req.body.logo;
   } catch (err) {
-    console.log("Logo update error:", err.message);
+    console.log("Delete old logo error:", err.message);
   }
 }
     const admin = await Admin.findByIdAndUpdate(
