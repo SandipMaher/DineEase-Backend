@@ -70,8 +70,10 @@ source: {
   gstRate:     { type: Number, default: 5 },
   gstAmount:   { type: Number, default: 0 },
   totalAmount: { type: Number, default: 0 },
+  deviceKey:   { type: String, default: "" },   
 
   },
+  
   { timestamps: true },
 );
 

@@ -1,5 +1,6 @@
 const Order = require("../models/orderModel");
 const Table = require("../models/tableModel");
+const getDeviceKey = require("../utils/getDeviceKey");
 
 /* ===============================
    GENERATE ORDER NUMBER (PER RESTAURANT)
@@ -88,28 +89,22 @@ exports.placeOrder = async (req, res) => {
   try {
     const { tableId, items, customerName, customerPhone, source } = req.body;
 
+    // ✅ NEW: extract device key from request
+    const deviceKey = getDeviceKey(req);
+
     if (!tableId) {
-      return res.status(400).json({
-        success: false,
-        message: "tableId is required",
-      });
+      return res.status(400).json({ success: false, message: "tableId is required" });
     }
 
     if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({
-        success: false,
-        message: "items are required",
-      });
+      return res.status(400).json({ success: false, message: "items are required" });
     }
 
     const orderSource = source === "counter" ? "counter" : "qr";
 
     const table = await Table.findById(tableId).select("ownerId isActive").lean();
     if (!table || !table.isActive) {
-      return res.status(404).json({
-        success: false,
-        message: "Invalid or inactive table",
-      });
+      return res.status(404).json({ success: false, message: "Invalid or inactive table" });
     }
 
     const ownerId = table.ownerId;
@@ -117,14 +112,15 @@ exports.placeOrder = async (req, res) => {
     let order = null;
 
     if (orderSource === "qr") {
-      // QR customer can update pending OR active order
+      // ✅ KEY CHANGE: also match deviceKey so two phones never share a cart
       order = await Order.findOne({
         ownerId,
         tableId,
+        deviceKey,                              // <-- isolates per device
         status: { $in: ["pending", "active"] },
       }).sort({ createdAt: -1 });
     } else {
-      // Counter updates active order only
+      // Counter: no deviceKey filter (admin places for whole table)
       order = await Order.findOne({
         ownerId,
         tableId,
@@ -133,19 +129,19 @@ exports.placeOrder = async (req, res) => {
     }
 
     if (!order) {
-      // TRY TO CREATE ORDER WITH RETRY LOGIC (for race conditions)
       let retries = 3;
       let lastError = null;
-      
+
       while (retries > 0) {
         try {
           const orderNumber = await generateOrderNumber(ownerId);
-
           const totals = calculateGST(items);
+
           order = await Order.create({
             orderNumber,
             ownerId,
             tableId,
+            deviceKey,                          // ✅ save deviceKey on create
             items,
             customerName,
             customerPhone,
@@ -154,42 +150,35 @@ exports.placeOrder = async (req, res) => {
             rejectReason: "",
             ...totals,
           });
-          
-          // Success - break out of retry loop
+
           break;
         } catch (err) {
           lastError = err;
-          
-          // Check if it's a duplicate key error (E11000)
-          if (err.code === 11000 && err.message.includes('orderNumber')) {
+          if (err.code === 11000 && err.message.includes("orderNumber")) {
             retries--;
-            // Wait a tiny bit before retrying
-            await new Promise(resolve => setTimeout(resolve, 100));
+            await new Promise((resolve) => setTimeout(resolve, 100));
           } else {
-            // If it's not a duplicate key error, throw immediately
             throw err;
           }
         }
       }
-      
-      // If we exhausted retries, throw the last error
+
       if (retries === 0 && !order) {
         throw lastError || new Error("Failed to create order after retries");
       }
     } else {
-      // Merge old + new items
+      // Merge items (existing logic unchanged)
       order.items = mergeOrderItems(order.items, items);
 
       const totals = calculateGST(order.items);
-order.gstRate    = totals.gstRate;
-order.gstAmount  = totals.gstAmount;
-order.totalAmount = totals.totalAmount;
+      order.gstRate = totals.gstRate;
+      order.gstAmount = totals.gstAmount;
+      order.totalAmount = totals.totalAmount;
 
       if (customerName) order.customerName = customerName;
       if (customerPhone) order.customerPhone = customerPhone;
 
-      // Keep current active order active, keep pending order pending
-      if (order.status === "rejected" || order.status === "cancelled" || order.status === "paid") {
+      if (["rejected", "cancelled", "paid"].includes(order.status)) {
         order.status = orderSource === "counter" ? "active" : "pending";
       }
 
@@ -199,15 +188,9 @@ order.totalAmount = totals.totalAmount;
       await order.save();
     }
 
-    return res.json({
-      success: true,
-      data: order,
-    });
+    return res.json({ success: true, data: order });
   } catch (err) {
-    return res.status(500).json({
-      success: false,
-      message: err.message,
-    });
+    return res.status(500).json({ success: false, message: err.message });
   }
 };
 
