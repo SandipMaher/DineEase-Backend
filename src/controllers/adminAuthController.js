@@ -3,6 +3,8 @@ const jwt = require("jsonwebtoken");
 const fs = require("fs");
 const path = require("path");
 const Admin = require("../models/adminModel");
+const supabase = require("../config/supabase");
+
 
 function signToken(adminId) {
   return jwt.sign({ id: adminId, role: "admin" }, process.env.JWT_SECRET, {
@@ -169,19 +171,28 @@ exports.updateAdminProfile = async (req, res, next) => {
     if (city) updates.city = city.trim();
     if (address) updates.address = address.trim();
 
-    if (req.file) {
-      const existing = await Admin.findById(req.user.id).select("logo");
+if (req.body.logo) {
+  console.log("Incoming logo:", req.body.logo);
+  updates.logo = req.body.logo; 
 
-      if (existing?.logo) {
-        const oldPath = path.join(__dirname, "..", "uploads", path.basename(existing.logo));
-        if (fs.existsSync(oldPath)) {
-          fs.unlinkSync(oldPath);
-        }
+  try {
+    const existing = await Admin.findById(req.user.id).select("logo");
+
+    if (existing?.logo) {
+      const oldFileName = existing.logo.split("/").pop();
+
+      const { error } = await supabase.storage
+        .from("logos")
+        .remove([oldFileName]);
+
+      if (error) {
+        console.warn("Old logo delete failed:", error.message);
       }
-
-      updates.logo = `/uploads/${req.file.filename}`;
     }
-
+  } catch (err) {
+    console.log("Delete old logo error:", err.message);
+  }
+}
     const admin = await Admin.findByIdAndUpdate(
       req.user.id,
       { $set: updates },
