@@ -169,19 +169,29 @@ exports.updateAdminProfile = async (req, res, next) => {
     if (city) updates.city = city.trim();
     if (address) updates.address = address.trim();
 
-    if (req.file) {
-      const existing = await Admin.findById(req.user.id).select("logo");
+if (req.body.logo) {
+  try {
+    const existing = await Admin.findById(req.user.id).select("logo");
 
-      if (existing?.logo) {
-        const oldPath = path.join(__dirname, "..", "uploads", path.basename(existing.logo));
-        if (fs.existsSync(oldPath)) {
-          fs.unlinkSync(oldPath);
-        }
+    // 🔥 delete old logo from Supabase
+    if (existing?.logo) {
+      const oldFileName = existing.logo.split("/").pop();
+
+      const { error } = await supabase.storage
+        .from("logos")
+        .remove([oldFileName]);
+
+      if (error) {
+        console.warn("Old logo delete failed:", error.message);
       }
-
-      updates.logo = `/uploads/${req.file.filename}`;
     }
 
+    // ✅ save new logo URL
+    updates.logo = req.body.logo;
+  } catch (err) {
+    console.log("Logo update error:", err.message);
+  }
+}
     const admin = await Admin.findByIdAndUpdate(
       req.user.id,
       { $set: updates },
