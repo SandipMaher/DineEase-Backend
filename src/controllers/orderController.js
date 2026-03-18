@@ -19,7 +19,7 @@ async function generateOrderNumber(ownerId) {
     next = lastNum + 1;
   }
 
-  return `ORD-${String(next).padStart(4, "0")}`;  
+  return `ORD-${String(next).padStart(4, "0")}`;
 }
 
 /* ===============================
@@ -93,18 +93,26 @@ exports.placeOrder = async (req, res) => {
     const deviceKey = getDeviceKey(req);
 
     if (!tableId) {
-      return res.status(400).json({ success: false, message: "tableId is required" });
+      return res
+        .status(400)
+        .json({ success: false, message: "tableId is required" });
     }
 
     if (!Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ success: false, message: "items are required" });
+      return res
+        .status(400)
+        .json({ success: false, message: "items are required" });
     }
 
     const orderSource = source === "counter" ? "counter" : "qr";
 
-    const table = await Table.findById(tableId).select("ownerId isActive").lean();
+    const table = await Table.findById(tableId)
+      .select("ownerId isActive")
+      .lean();
     if (!table || !table.isActive) {
-      return res.status(404).json({ success: false, message: "Invalid or inactive table" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Invalid or inactive table" });
     }
 
     const ownerId = table.ownerId;
@@ -116,7 +124,7 @@ exports.placeOrder = async (req, res) => {
       order = await Order.findOne({
         ownerId,
         tableId,
-        deviceKey,                              // <-- isolates per device
+        deviceKey, // <-- isolates per device
         status: { $in: ["pending", "active"] },
       }).sort({ createdAt: -1 });
     } else {
@@ -141,7 +149,7 @@ exports.placeOrder = async (req, res) => {
             orderNumber,
             ownerId,
             tableId,
-            deviceKey,                          // ✅ save deviceKey on create
+            deviceKey, // ✅ save deviceKey on create
             items,
             customerName,
             customerPhone,
@@ -201,7 +209,10 @@ exports.approveOrder = async (req, res) => {
     const { id } = req.params;
 
     const order = await Order.findOne({ _id: id, ownerId });
-    if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    if (!order)
+      return res
+        .status(404)
+        .json({ success: false, message: "Order not found" });
 
     if (order.status !== "pending") {
       return res.status(400).json({
@@ -228,7 +239,10 @@ exports.rejectOrder = async (req, res) => {
     const { reason } = req.body;
 
     const order = await Order.findOne({ _id: id, ownerId });
-    if (!order) return res.status(404).json({ success: false, message: "Order not found" });
+    if (!order)
+      return res
+        .status(404)
+        .json({ success: false, message: "Order not found" });
 
     if (order.status !== "pending") {
       return res.status(400).json({
@@ -257,7 +271,9 @@ exports.getPublicOrderStatus = async (req, res) => {
       .lean();
 
     if (!order) {
-      return res.status(404).json({ success: false, message: "Order not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Order not found" });
     }
 
     return res.json({ success: true, data: order });
@@ -294,11 +310,13 @@ exports.payOrder = async (req, res) => {
     const order = await Order.findOneAndUpdate(
       { _id: id, ownerId },
       { status: "completed", paymentMode: paymentMode || "cash" },
-      { new: true }
+      { new: true },
     );
 
     if (!order) {
-      return res.status(404).json({ success: false, message: "Order not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Order not found" });
     }
 
     return res.json({ success: true, data: order });
@@ -315,7 +333,9 @@ exports.getOrderById = async (req, res) => {
     const order = await Order.findOne({ _id: id, ownerId }).lean();
 
     if (!order) {
-      return res.status(404).json({ success: false, message: "Order not found" });
+      return res
+        .status(404)
+        .json({ success: false, message: "Order not found" });
     }
 
     return res.json({ success: true, data: order });
@@ -332,9 +352,7 @@ exports.getOrders = async (req, res) => {
   try {
     const ownerId = req.user._id;
 
-    const orders = await Order.find({ ownerId })
-      .sort({ createdAt: -1 })
-      .lean();
+    const orders = await Order.find({ ownerId }).sort({ createdAt: -1 }).lean();
 
     return res.json({ success: true, data: orders });
   } catch (err) {
@@ -348,14 +366,33 @@ exports.updateActiveOrderCustomer = async (req, res) => {
     const { tableId } = req.params;
     const { customerName, customerPhone } = req.body;
 
+    if (!/^[A-Za-z\s]+$/.test(customerName)) {
+      return res.status(400).json({
+        success: false,
+        message: "Customer name must contain only characters",
+      });
+    }
+
+    if (!/^[6-9]\d{9}$/.test(customerPhone)) {
+      return res.status(400).json({
+        success: false,
+        message: "Invalid phone number",
+      });
+    }
+
     const order = await Order.findOneAndUpdate(
       { ownerId, tableId, status: "active" },
-      { customerName: customerName || "", customerPhone: customerPhone || "" },
-      { new: true }
+      {
+        customerName: customerName.trim(),
+        customerPhone: customerPhone.trim(),
+      },
+      { new: true },
     );
 
     if (!order) {
-      return res.status(404).json({ success: false, message: "No active order for this table" });
+      return res
+        .status(404)
+        .json({ success: false, message: "No active order for this table" });
     }
 
     return res.json({ success: true, data: order });
@@ -398,7 +435,7 @@ exports.deleteOrder = async (req, res) => {
  *GST Calulation
  */
 function calculateGST(items, gstRate = 5) {
-  const subtotal  = items.reduce((sum, item) => sum + item.price * item.qty, 0);
+  const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   const gstAmount = Math.round(subtotal * (gstRate / 100));
   const totalAmount = subtotal + gstAmount;
   return { gstRate, gstAmount, totalAmount };
