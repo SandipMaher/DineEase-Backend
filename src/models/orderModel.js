@@ -48,7 +48,7 @@ const orderSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending", "active", "paid", "rejected", "cancelled"],
+      enum: ["pending", "active", "completed", "rejected", "cancelled"],
       default: "active",
       index: true,
     },

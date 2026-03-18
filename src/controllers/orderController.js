@@ -178,7 +178,7 @@ exports.placeOrder = async (req, res) => {
       if (customerName) order.customerName = customerName;
       if (customerPhone) order.customerPhone = customerPhone;
 
-      if (["rejected", "cancelled", "paid"].includes(order.status)) {
+      if (["rejected", "cancelled", "completed"].includes(order.status)) {
         order.status = orderSource === "counter" ? "active" : "pending";
       }
 
@@ -283,7 +283,7 @@ exports.getPendingOrders = async (req, res) => {
 
 /**
  * PATCH /api/orders/:id/pay
- * Marks order paid -> table becomes free
+ * Marks order completed -> table becomes free
  */
 exports.payOrder = async (req, res) => {
   try {
@@ -293,7 +293,7 @@ exports.payOrder = async (req, res) => {
 
     const order = await Order.findOneAndUpdate(
       { _id: id, ownerId },
-      { status: "paid", paymentMode: paymentMode || "cash" },
+      { status: "completed", paymentMode: paymentMode || "cash" },
       { new: true }
     );
 
