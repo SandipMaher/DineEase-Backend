@@ -13,6 +13,8 @@ const adminSchema = new mongoose.Schema(
 
     logo:       { type: String, default: "" },   // ← NEW: stores path like "/uploads/logo-abc.jpg"
 
+    upiId:      { type: String, default: "" },
+
     typeofrole: { type: String, enum: ["user", "admin"], default: "admin" },
   },
   { timestamps: true }

@@ -123,7 +123,7 @@ exports.loginAdmin = async (req, res, next) => {
 exports.getAdminProfile = async (req, res, next) => {
   try {
     const admin = await Admin.findById(req.user.id).select(
-      "name email restroname phone city address logo typeofrole"
+      "name email restroname phone city address logo upiId typeofrole"
     );
 
     if (!admin) {
@@ -148,6 +148,7 @@ exports.getAdminProfile = async (req, res, next) => {
         address: admin.address,
         typeofrole: admin.typeofrole,
         logo: admin.logo || "",  
+        upiId: admin.upiId || "",
       },
     });
   } catch (err) {
@@ -171,10 +172,19 @@ exports.updateAdminProfile = async (req, res, next) => {
     if (city) updates.city = city.trim();
     if (address) updates.address = address.trim();
 
+if (req.body.upiId !== undefined) updates.upiId = req.body.upiId.trim();
+
+console.log("=== DEBUG ===");
+console.log("req.body:", req.body);
+console.log("upiId from body:", req.body.upiId);
+console.log("updates object:", updates);
+console.log("=============");
+
+
 if (req.body.logo) {
   console.log("Incoming logo:", req.body.logo);
   updates.logo = req.body.logo; 
-
+  
   try {
     const existing = await Admin.findById(req.user.id).select("logo");
 
@@ -193,11 +203,12 @@ if (req.body.logo) {
     console.log("Delete old logo error:", err.message);
   }
 }
+
     const admin = await Admin.findByIdAndUpdate(
       req.user.id,
       { $set: updates },
       { new: true, runValidators: true }
-    ).select("name email restroname phone city address logo typeofrole");
+    ).select("name email restroname phone city address logo upiId  typeofrole");
 
     if (!admin) {
       return res.status(404).json({
