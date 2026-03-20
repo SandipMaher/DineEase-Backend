@@ -108,7 +108,7 @@ exports.placeOrder = async (req, res) => {
         .json({ success: false, message: "items are required" });
     }
 
-    const orderSource = source === "counter" ? "counter" : "qr";
+    const orderSource = source === "pos" ? "pos" : "online";
 
     const table = await Table.findById(tableId)
       .select("ownerId isActive")
@@ -123,7 +123,7 @@ exports.placeOrder = async (req, res) => {
 
     let order = null;
 
-    if (orderSource === "qr") {
+    if (orderSource === "online") {
       // ✅ KEY CHANGE: also match deviceKey so two phones never share a cart
       order = await Order.findOne({
         ownerId,
@@ -158,7 +158,7 @@ exports.placeOrder = async (req, res) => {
             customerName,
             customerPhone,
             customerMail,
-            status: orderSource === "counter" ? "active" : "pending",
+            status: orderSource === "pos" ? "active" : "pending",
             source: orderSource,
             rejectReason: "",
             ...totals,
@@ -194,7 +194,7 @@ exports.placeOrder = async (req, res) => {
 
 
       if (["rejected", "cancelled", "completed"].includes(order.status)) {
-        order.status = orderSource === "counter" ? "active" : "pending";
+        order.status = orderSource === "pos" ? "active" : "pending";
       }
 
       order.source = orderSource;
