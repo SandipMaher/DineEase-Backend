@@ -3,6 +3,6 @@ const router = express.Router();
 
 const { sendBillController } = require("../controllers/billController");
 
-router.post("/sendbill", sendBillController);
+router.post("/", sendBillController);
 
 module.exports = router;
