@@ -35,6 +35,8 @@ app.use(
 app.use(express.json());
 app.use(compression());
 
+
+
 // Serve uploads
 app.use("/uploads", express.static(uploadPath));
 
@@ -45,7 +47,7 @@ app.use("/api/admin", adminAuthRoutes);
 app.use("/api/tables", tableRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/menu", menuRoutes);
-app.use("/", billRoutes);
+app.use("/api/sendbill", billRoutes);
 
 // Error middleware
 app.use(errorHandler);
