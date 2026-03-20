@@ -15,8 +15,12 @@ async function generateOrderNumber(ownerId) {
 
   if (lastOrder && lastOrder.orderNumber) {
     // Extract the number part (e.g., from "ORD-0001" get 1)
-    const lastNum = parseInt(lastOrder.orderNumber.split("-")[1]);
-    next = lastNum + 1;
+  const parts = lastOrder.orderNumber.split("-");
+const lastNum = parseInt(parts[1], 10);
+
+if (!isNaN(lastNum)) {
+  next = lastNum + 1;
+}
   }
 
   return `ORD-${String(next).padStart(4, "0")}`;
@@ -87,7 +91,7 @@ exports.getActiveOrderByTable = async (req, res) => {
  */
 exports.placeOrder = async (req, res) => {
   try {
-    const { tableId, items, customerName, customerPhone, source } = req.body;
+    const { tableId, items, customerName, customerPhone, source, customerMail } = req.body;
 
     // ✅ NEW: extract device key from request
     const deviceKey = getDeviceKey(req);
@@ -153,6 +157,7 @@ exports.placeOrder = async (req, res) => {
             items,
             customerName,
             customerPhone,
+            customerMail,
             status: orderSource === "counter" ? "active" : "pending",
             source: orderSource,
             rejectReason: "",
@@ -185,6 +190,8 @@ exports.placeOrder = async (req, res) => {
 
       if (customerName) order.customerName = customerName;
       if (customerPhone) order.customerPhone = customerPhone;
+      if (customerMail) order.customerMail = customerMail;
+
 
       if (["rejected", "cancelled", "completed"].includes(order.status)) {
         order.status = orderSource === "counter" ? "active" : "pending";
@@ -306,12 +313,11 @@ exports.payOrder = async (req, res) => {
     const ownerId = req.user._id;
     const { id } = req.params;
     const { paymentMode } = req.body;
-
-    const order = await Order.findOneAndUpdate(
-      { _id: id, ownerId },
-      { status: "completed", paymentMode: paymentMode || "cash" },
-      { new: true },
-    );
+const order = await Order.findOneAndUpdate(
+  { _id: id, ownerId, status: { $ne: "completed" } },
+  { status: "completed", paymentMode: paymentMode || "cash" },
+  { new: true }
+);
 
     if (!order) {
       return res
@@ -364,7 +370,7 @@ exports.updateActiveOrderCustomer = async (req, res) => {
   try {
     const ownerId = req.user._id;
     const { tableId } = req.params;
-    const { customerName, customerPhone } = req.body;
+    const { customerName, customerPhone, customerMail } = req.body;
 
     if (!/^[A-Za-z\s]+$/.test(customerName)) {
       return res.status(400).json({
@@ -380,11 +386,20 @@ exports.updateActiveOrderCustomer = async (req, res) => {
       });
     }
 
+if (customerMail && !/^\S+@\S+\.\S+$/.test(customerMail)) {
+  return res.status(400).json({
+    success: false,
+    message: "Invalid E-mail",
+  });
+}
+
     const order = await Order.findOneAndUpdate(
       { ownerId, tableId, status: "active" },
       {
         customerName: customerName.trim(),
         customerPhone: customerPhone.trim(),
+        customerMail: customerMail.trim(),
+
       },
       { new: true },
     );
@@ -434,6 +449,7 @@ exports.deleteOrder = async (req, res) => {
 /**
  *GST Calulation
  */
+
 function calculateGST(items, gstRate = 5) {
   const subtotal = items.reduce((sum, item) => sum + item.price * item.qty, 0);
   const gstAmount = Math.round(subtotal * (gstRate / 100));

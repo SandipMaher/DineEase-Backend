@@ -30,6 +30,11 @@ const orderSchema = new mongoose.Schema(
       trim: true,
     },
 
+      customerMail: {
+      type: String,
+      trim: true,
+    },
+
     items: [
       {
         dishId: {
