@@ -11,6 +11,7 @@ const adminAuthRoutes = require("./routes/adminAuthRoute");
 const tableRoutes = require("./routes/tableRoute");
 const orderRoutes = require("./routes/orderRoute");
 const menuRoutes = require("./routes/menuRoute");
+const billRoutes = require("./routes/billRoute");
 
 const { errorHandler } = require("./middleware/errorMiddleware");
 
@@ -44,6 +45,7 @@ app.use("/api/admin", adminAuthRoutes);
 app.use("/api/tables", tableRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/menu", menuRoutes);
+app.use("/", billRoutes);
 
 // Error middleware
 app.use(errorHandler);
