@@ -5,9 +5,7 @@
 //     const { email, billHtml } = req.body;
 
 //     const transporter = nodemailer.createTransport({
-      
 //       service: "gmail",
-      
 //       auth: {
 //         user: process.env.EMAIL_USER,
 //         pass: process.env.EMAIL_PASS,
@@ -91,28 +89,35 @@
 
 // module.exports = { sendBillController };
 
-
-const nodemailer = require("nodemailer");
+const SibApiV3Sdk = require("sib-api-v3-sdk");
 
 const sendBillController = async (req, res) => {
   try {
     const { email, billHtml } = req.body;
 
-    const transporter = nodemailer.createTransport({
-      host: "smtp-relay.brevo.com",
-      port: 587,
-      secure: false,
-      auth: {
-        user: process.env.BREVO_USER,
-        pass: process.env.BREVO_PASS,
-      },
-    });
+    const client = SibApiV3Sdk.ApiClient.instance;
 
-    await transporter.sendMail({
-      from: `"Sandip Restaurant" <officialsandipp09@gmail.com>`, 
-      to: email,
+    const apiKey = client.authentications["api-key"];
+    apiKey.apiKey = process.env.BREVO_API_KEY; // 👈 NEW
+
+    const tranEmailApi = new SibApiV3Sdk.TransactionalEmailsApi();
+
+    const sender = {
+      email: "officialsandipp09@gmail.com",
+      name: "Sandip Restaurant",
+    };
+
+    const receivers = [
+      {
+        email: email,
+      },
+    ];
+
+    await tranEmailApi.sendTransacEmail({
+      sender,
+      to: receivers,
       subject: "Your Restaurant Bill",
-      html: billHtml,
+      htmlContent: billHtml,
     });
 
     res.json({
@@ -120,7 +125,7 @@ const sendBillController = async (req, res) => {
       message: "Email sent successfully ✅",
     });
   } catch (error) {
-    console.error("FULL ERROR:", error); // 👈 keep this
+    console.error("FULL ERROR:", error);
 
     res.status(500).json({
       success: false,
