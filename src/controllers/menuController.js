@@ -213,21 +213,21 @@ exports.deleteCategory = async (req, res) => {
         }
       }
 
-     if (dish.image) {
-  try {
-    const fileName = dish.image.split("/").pop();
+      if (dish.image) {
+        try {
+          const fileName = dish.image.split("/").pop();
 
-    const { error } = await supabase.storage
-      .from("images")
-      .remove([fileName]);
+          const { error } = await supabase.storage
+            .from("images")
+            .remove([fileName]);
 
-    if (error) {
-      console.warn("Image delete failed:", error.message);
-    }
-  } catch (err) {
-    console.log("Image delete error:", err.message);
-  }
-}
+          if (error) {
+            console.warn("Image delete failed:", error.message);
+          }
+        } catch (err) {
+          console.log("Image delete error:", err.message);
+        }
+      }
     }
 
     await Dish.deleteMany({
@@ -274,7 +274,6 @@ exports.createDish = async (req, res) => {
         message: "Category not found",
       });
     }
-
 
     if (req.files?.video) {
       const videoFile = req.files.video[0];
@@ -504,28 +503,28 @@ exports.updateDish = async (req, res) => {
     dish.categoryId = categoryId;
     dish.isVeg = isVeg;
 
-// 🔥 image now comes from frontend URL
-if (req.body.image) {
-  try {
-    // delete old image from Supabase
-    if (dish.image) {
-      const oldFileName = dish.image.split("/").pop();
+    // 🔥 image now comes from frontend URL
+    if (req.body.image) {
+      try {
+        // delete old image from Supabase
+        if (dish.image) {
+          const oldFileName = dish.image.split("/").pop();
 
-      const { error } = await supabase.storage
-        .from("images")
-        .remove([oldFileName]);
+          const { error } = await supabase.storage
+            .from("images")
+            .remove([oldFileName]);
 
-      if (error) {
-        console.warn("Old image delete failed:", error.message);
+          if (error) {
+            console.warn("Old image delete failed:", error.message);
+          }
+        }
+
+        // save new image URL
+        dish.image = req.body.image;
+      } catch (err) {
+        console.log("Image update error:", err.message);
       }
     }
-
-    // save new image URL
-    dish.image = req.body.image;
-  } catch (err) {
-    console.log("Image update error:", err.message);
-  }
-}
 
     // 🔥 video now comes from frontend URL
     if (req.body.video) {
@@ -628,20 +627,20 @@ exports.deleteDish = async (req, res) => {
     }
 
     if (dish.image) {
-  try {
-    const fileName = dish.image.split("/").pop();
+      try {
+        const fileName = dish.image.split("/").pop();
 
-    const { error } = await supabase.storage
-      .from("images")
-      .remove([fileName]);
+        const { error } = await supabase.storage
+          .from("images")
+          .remove([fileName]);
 
-    if (error) {
-      console.warn("Image delete error:", error.message);
+        if (error) {
+          console.warn("Image delete error:", error.message);
+        }
+      } catch (err) {
+        console.log("Image delete failed:", err.message);
+      }
     }
-  } catch (err) {
-    console.log("Image delete failed:", err.message);
-  }
-}
 
     await dish.deleteOne();
 
@@ -713,7 +712,7 @@ exports.getPublicMenu = async (req, res) => {
     // 1️⃣ Find table
     const table = await Table.findById(tableId).populate(
       "ownerId",
-      "restroname logo city address",
+      "restroname logo city address email phone",
     );
 
     if (!table) {
@@ -747,6 +746,11 @@ exports.getPublicMenu = async (req, res) => {
         restaurantLogo: table.ownerId.logo || "",
         restaurantLocation: table.ownerId.city || "",
 
+        contact: {
+          email: table.ownerId.email || "",
+          phone: table.ownerId.phone || "",
+          address: table.ownerId.address || "",
+        },
         tableNumber: table.tableNumber,
         categories,
         dishes,
