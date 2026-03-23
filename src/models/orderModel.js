@@ -67,7 +67,7 @@ const orderSchema = new mongoose.Schema(
 
 source: {
   type: String,
-  enum: ["online", "pos"],
+  enum: ["online", "POS"],
   default: "online",
   index: true,
 },

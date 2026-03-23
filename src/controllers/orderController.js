@@ -108,7 +108,7 @@ exports.placeOrder = async (req, res) => {
         .json({ success: false, message: "items are required" });
     }
 
-    const orderSource = source === "pos" ? "pos" : "online";
+    const orderSource = source === "POS" ? "POS" : "online";
 
     const table = await Table.findById(tableId)
       .select("ownerId isActive")
@@ -158,7 +158,7 @@ exports.placeOrder = async (req, res) => {
             customerName,
             customerPhone,
             customerMail,
-            status: orderSource === "pos" ? "active" : "pending",
+            status: orderSource === "POS" ? "active" : "pending",
             source: orderSource,
             rejectReason: "",
             ...totals,
@@ -194,7 +194,7 @@ exports.placeOrder = async (req, res) => {
 
 
       if (["rejected", "cancelled", "completed"].includes(order.status)) {
-        order.status = orderSource === "pos" ? "active" : "pending";
+        order.status = orderSource === "POS" ? "active" : "pending";
       }
 
       order.source = orderSource;
