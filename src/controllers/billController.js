@@ -90,26 +90,32 @@
 // module.exports = { sendBillController };
 
 const SibApiV3Sdk = require("sib-api-v3-sdk");
-const jwt = require("jsonwebtoken");
-const Order = require("../models/orderModel");
-const Review = require("../models/reviewModel");
 
-/* ================= SEND BILL ================= */
-exports.sendBillController = async (req, res) => {
+const sendBillController = async (req, res) => {
   try {
     const { email, billHtml } = req.body;
 
     const client = SibApiV3Sdk.ApiClient.instance;
-    client.authentications["api-key"].apiKey = process.env.BREVO_API_KEY;
+
+    const apiKey = client.authentications["api-key"];
+    apiKey.apiKey = process.env.BREVO_API_KEY; // 👈 NEW
 
     const tranEmailApi = new SibApiV3Sdk.TransactionalEmailsApi();
 
-    await tranEmailApi.sendTransacEmail({
-      sender: {
-        email: "officialsandipp09@gmail.com",
-        name: "Sandip Restaurant",
+    const sender = {
+      email: "officialsandipp09@gmail.com",
+      name: "Sandip Restaurant",
+    };
+
+    const receivers = [
+      {
+        email: email,
       },
-      to: [{ email }],
+    ];
+
+    await tranEmailApi.sendTransacEmail({
+      sender,
+      to: receivers,
       subject: "Your Restaurant Bill",
       htmlContent: billHtml,
     });
@@ -128,40 +134,4 @@ exports.sendBillController = async (req, res) => {
   }
 };
 
-/* ================= VALIDATE REVIEW ================= */
-exports.validateReviewToken = async (req, res) => {
-  try {
-    const { token } = req.query;
-
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-
-    const order = await Order.findById(decoded.orderId).lean();
-
-    if (!order || order.status !== "completed") {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid or expired link",
-      });
-    }
-
-    // Prevent duplicate review
-    const existing = await Review.findOne({ orderId: order._id });
-
-    if (existing) {
-      return res.status(400).json({
-        success: false,
-        message: "Review already submitted",
-      });
-    }
-
-    return res.json({
-      success: true,
-      data: order,
-    });
-  } catch (err) {
-    return res.status(400).json({
-      success: false,
-      message: "Invalid token",
-    });
-  }
-};
+module.exports = { sendBillController };

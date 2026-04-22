@@ -3,26 +3,80 @@
 
 // const { protect } = require("../middleware/authMiddleware");
 // const { authorizeRoles } = require("../middleware/roleMiddleware");
-// const ctrl = require("../controllers/reviewController");
+// const reviewController = require("../controllers/reviewController");
+// const { validateReviewToken } = require("../controllers/billController");
 
+// // Public routes (no auth required)
+// router.get("/validate", validateReviewToken);
+// router.post("/submit", reviewController.submitReview);
 
-
-// // router.post("/submit",  ctrl.submitReview);           // public
-// // router.get("/",         protect, ctrl.getReviews);    // admin
-// // router.delete("/:id",   protect, ctrl.deleteReview);  // admin
-
-// router.get("/validate", ctrl.validateReviewToken);
-// router.post("/submit", ctrl.submitReview);
+// // Admin routes (require auth)
+// router.get("/", protect, authorizeRoles("admin"), reviewController.getReviews);
+// router.delete("/:id", protect, authorizeRoles("admin"), reviewController.deleteReview);
 
 // module.exports = router;
 
 const express = require("express");
 const router = express.Router();
 
-const ctrl = require("../controllers/reviewController");
-const { validateReviewToken } = require("../controllers/billController"); // ✅ ADD THIS
+const { protect } = require("../middleware/authMiddleware");
+const { authorizeRoles } = require("../middleware/roleMiddleware");
 
-router.get("/validate", validateReviewToken); // ✅ FIXED
-router.post("/submit", ctrl.submitReview);
+const reviewController = require("../controllers/reviewController");
+
+
+// PUBLIC
+router.post("/submit", reviewController.createReview);
+
+
+/**
+ * ADMIN ONLY: Create review (internally or verified flow)
+ */
+router.post(
+  "/",
+  protect,
+  authorizeRoles("admin"),
+  reviewController.createReview
+);
+
+/**
+ * ADMIN: Get all reviews
+ */
+router.get(
+  "/",
+  protect,
+  authorizeRoles("admin"),
+  reviewController.getReviews
+);
+
+/**
+ * ADMIN: Get single review
+ */
+router.get(
+  "/:id",
+  protect,
+  authorizeRoles("admin"),
+  reviewController.getReviewById
+);
+
+/**
+ * ADMIN: Update review
+ */
+router.put(
+  "/:id",
+  protect,
+  authorizeRoles("admin"),
+  reviewController.updateReview
+);
+
+/**
+ * ADMIN: Delete review
+ */
+router.delete(
+  "/:id",
+  protect,
+  authorizeRoles("admin"),
+  reviewController.deleteReview
+);
 
 module.exports = router;
