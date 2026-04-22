@@ -34,8 +34,7 @@ router.post("/submit", reviewController.createReview);
  */
 router.post(
   "/",
-  protect,
-  authorizeRoles("admin"),
+
   reviewController.createReview
 );
 
