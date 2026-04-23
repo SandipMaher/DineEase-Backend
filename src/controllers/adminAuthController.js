@@ -309,7 +309,14 @@ exports.forgotPasswordNew = async (req, res) => {
     await sendMail({
       to: user.email,
       subject: "DineEase Password Reset OTP",
-      html: `<h2>Your OTP is: ${otp}</h2><p>This OTP is valid for 10 minutes.</p>`,
+      html: `
+  <div style="font-family:Arial; padding:20px">
+    <h2>DineEase Password Reset</h2>
+    <p>Your OTP is:</p>
+    <h1 style="color:#ff6600">${otp}</h1>
+    <p>This OTP is valid for 10 minutes.</p>
+  </div>
+`,
     });
     console.log("✅ OTP GENERATED:", otp);
     console.log("✅ Email sended to:", email);

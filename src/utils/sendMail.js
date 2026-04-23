@@ -52,6 +52,9 @@ export const sendMail = async ({ to, subject, html, attachments = [] }) => {
     });
 
     console.log("📧 Email sent successfully");
+    console.log("➡️ Sending mail to:", to);
+    console.log("➡️ From:", process.env.BREVO_USER);
+    console.log("➡️ Subject:", subject);
   } catch (error) {
     console.error("❌ MAIL ERROR:", error.message);
     throw error;
