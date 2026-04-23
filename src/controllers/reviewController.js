@@ -160,7 +160,7 @@ exports.createReview = async (req, res) => {
     }
 
     // Get order to extract ownerId
-    const order = await Order.findById(orderId).select("ownerId tableId");
+    const order = await Order.findById(orderId).select("ownerId tableId customerName");
     if (!order) {
       return res.status(404).json({
         success: false,
@@ -182,8 +182,6 @@ exports.createReview = async (req, res) => {
       tableId: tableId || order.tableId,
       orderId,
       customerName: order.customerName || "Anonymous",
-      customerPhone: order.customerPhone,
-      customerEmail: order.customerEmail,
       rating,
       comment,
     });
