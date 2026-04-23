@@ -181,9 +181,9 @@ exports.createReview = async (req, res) => {
       ownerId: order.ownerId,
       tableId: tableId || order.tableId,
       orderId,
-      customerName,
-      customerPhone,
-      customerEmail,
+      customerName: order.customerName || "Anonymous",
+      customerPhone: order.customerPhone,
+      customerEmail: order.customerEmail,
       rating,
       comment,
     });
