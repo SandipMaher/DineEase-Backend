@@ -353,12 +353,82 @@ exports.getOrderById = async (req, res) => {
 /**
  * GET /api/orders
  * Returns all orders for logged-in admin (latest first)
+ *  * Returns filtered orders for logged-in admin
+
  */
 exports.getOrders = async (req, res) => {
   try {
     const ownerId = req.user._id;
+    const { period, from, to, source, status } = req.query;
 
-    const orders = await Order.find({ ownerId }).sort({ createdAt: -1 }).lean();
+    const query = { ownerId };
+
+    if (status) {
+      query.status = status;
+    }
+
+    if (source) {
+      query.source = source;
+    }
+
+    let startDate = null;
+    let endDate = null;
+    const now = new Date();
+
+    // ✅ Custom range should take priority
+    if (from && to) {
+      const fromDate = new Date(from);
+      const toDate = new Date(to);
+
+      startDate = new Date(
+        fromDate.getFullYear(),
+        fromDate.getMonth(),
+        fromDate.getDate(),
+        0, 0, 0, 0
+      );
+
+      endDate = new Date(
+        toDate.getFullYear(),
+        toDate.getMonth(),
+        toDate.getDate(),
+        23, 59, 59, 999
+      );
+    } else if (period === "today") {
+      startDate = new Date(now);
+      startDate.setHours(0, 0, 0, 0);
+
+      endDate = new Date(now);
+      endDate.setHours(23, 59, 59, 999);
+    } else if (period === "week") {
+      startDate = new Date(now);
+      startDate.setDate(now.getDate() - now.getDay());
+      startDate.setHours(0, 0, 0, 0);
+
+      endDate = new Date(now);
+      endDate.setHours(23, 59, 59, 999);
+    } else if (period === "month") {
+      startDate = new Date(now.getFullYear(), now.getMonth(), 1, 0, 0, 0, 0);
+      endDate = new Date(now);
+      endDate.setHours(23, 59, 59, 999);
+    } else if (period === "year") {
+      startDate = new Date(now.getFullYear(), 0, 1, 0, 0, 0, 0);
+      endDate = new Date(now);
+      endDate.setHours(23, 59, 59, 999);
+    }
+
+    if (startDate && endDate) {
+      query.createdAt = {
+        $gte: startDate,
+        $lte: endDate,
+      };
+    }
+
+    const orders = await Order.find(query).sort({ createdAt: -1 }).lean();
+
+    console.log("req.query =", req.query);
+console.log("startDate =", startDate);
+console.log("endDate =", endDate);
+console.log("query =", query);
 
     return res.json({ success: true, data: orders });
   } catch (err) {
