@@ -44,7 +44,7 @@ export const sendMail = async ({ to, subject, html, attachments = [] }) => {
     });
 
     await transporter.sendMail({
-      from: `"DineEase" <${process.env.BREVO_USER}>`, // ✅ correct sender
+      from: `"DineEase" <officialsandipp09@gmail.com>`, // ✅ correct sender
       to,
       subject,
       html,
