@@ -346,7 +346,7 @@ exports.verifyResetCode = async (req, res) => {
     const { email, otp } = req.body;
 
     const user = await Admin.findOne({
-      email,
+      email:email.toLowerCase().trim,
       forgotPasswordOTP: String(otp),
       forgotPasswordOTPExpire: { $gt: Date.now() },
     });
