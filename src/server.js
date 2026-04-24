@@ -13,6 +13,7 @@ const orderRoutes = require("./routes/orderRoute");
 const menuRoutes = require("./routes/menuRoute");
 const billRoutes = require("./routes/billRoute");
 const reviewRoutes = require("./routes/reviewRoute");
+const exportReportRoutes = require("./routes/exportReportRoute");
 
 const { errorHandler } = require("./middleware/errorMiddleware");
 
@@ -50,6 +51,7 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/menu", menuRoutes);
 app.use("/api/sendbill", billRoutes);
 app.use("/api/reviews", reviewRoutes);
+app.use("/api", exportReportRoutes);
 
 // Error middleware
 app.use(errorHandler);
