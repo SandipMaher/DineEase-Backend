@@ -3,7 +3,9 @@ const Order = require("../models/orderModel");
 
 exports.exportReport = async (req, res) => {
   try {
-    const orders = await Order.find();
+    const orders = await Order.find({
+      ownerId: req.user._id,
+    });
 
     const workbook = new ExcelJS.Workbook();
 
@@ -134,8 +136,8 @@ exports.exportReport = async (req, res) => {
       const row = salesSheet.addRow([
         new Date(order.createdAt).toLocaleDateString(),
         order.orderNumber,
-        order.source,
-        order.paymentMode,
+        order.source?.toUpperCase(),
+        order.paymentMode?.toUpperCase(),
         order.totalAmount,
       ]);
 
