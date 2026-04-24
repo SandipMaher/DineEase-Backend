@@ -121,7 +121,8 @@ exports.exportReport = async (req, res) => {
 
     const salesHeaders = [
       "Date",
-      "Order ID",
+      "Order No",
+      // "Table No",
       "Order Type",
       "Payment",
       "Amount",
@@ -133,9 +134,9 @@ exports.exportReport = async (req, res) => {
     orders.forEach((order) => {
       const row = salesSheet.addRow([
         new Date(order.createdAt).toLocaleDateString(),
-        order._id.toString().slice(-6),
-        order.orderType,
-        order.paymentMethod,
+        order.orderNumber,
+        order.source,
+        order.paymentMode,
         order.totalAmount,
       ]);
 
@@ -144,6 +145,11 @@ exports.exportReport = async (req, res) => {
 
     salesSheet.addRow([]);
     salesSheet.addRow(["TOTAL", "", "", "", totalRevenue]);
+ 
+    totalRow.eachCell((cell) => {
+  cell.font = { bold: true };
+  cell.border = cellBorder;
+});
 
     salesSheet.columns.forEach((col) => (col.width = 18));
 

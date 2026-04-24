@@ -13,6 +13,7 @@ const orderSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    
     tableId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Table",
