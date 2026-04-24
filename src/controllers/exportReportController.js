@@ -1,74 +1,3 @@
-// const ExcelJS = require("exceljs");
-// const Order = require("../models/orderModel");
-
-// exports.exportReport = async (req, res) => {
-//   try {
-//     const orders = await Order.find();
-
-//     console.log("Orders count:", orders.length);
-
-//     const workbook = new ExcelJS.Workbook();
-//     const worksheet = workbook.addWorksheet("Report");
-
-//     // Columns
-//     worksheet.columns = [
-//       { header: "Order ID", key: "id", width: 25 },
-//       { header: "Table", key: "table", width: 10 },
-//       { header: "Amount (₹)", key: "amount", width: 15 },
-//       { header: "Payment", key: "payment", width: 15 },
-//       { header: "Status", key: "status", width: 15 },
-//       { header: "Date", key: "date", width: 20 },
-//     ];
-
-//     // Style header
-//     worksheet.getRow(1).font = { bold: true };
-
-//     // Add rows safely
-//     orders.forEach(order => {
-//       worksheet.addRow({
-//         id: order._id?.toString() || "N/A",
-//         table: order.tableId || order.tableNumber || "N/A",
-//         amount: order.totalAmount || 0,
-//         payment: order.paymentMode || "N/A", // ✅ FIXED
-//         status: order.status || "N/A",
-//         date: order.createdAt
-//           ? new Date(order.createdAt).toLocaleString()
-//           : "N/A",
-//       });
-//     });
-//     // If no data
-//     if (orders.length === 0) {
-//       worksheet.addRow({
-//         id: "No data",
-//         table: "-",
-//         amount: "-",
-//         payment: "-",
-//         status: "-",
-//         date: "-",
-//       });
-//     }
-//     // Headers
-//     res.setHeader(
-//       "Content-Type",
-//       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-//     );
-
-//     res.setHeader(
-//       "Content-Disposition",
-//       "attachment; filename=DineEase_Report.xlsx"
-//     );
-
-//     // Send file
-//     await workbook.xlsx.write(res);
-//     res.end();
-
-//   } catch (error) {
-//     console.error("Export Error:", error);
-//     res.status(500).json({ message: "Export failed" });
-//   }
-// };
-
-
 const ExcelJS = require("exceljs");
 const Order = require("../models/orderModel");
 
@@ -78,142 +7,243 @@ exports.exportReport = async (req, res) => {
 
     const workbook = new ExcelJS.Workbook();
 
-    // =====================================================
-    // 🧾 1. SUMMARY SHEET
-    // =====================================================
-    const summarySheet = workbook.addWorksheet("Summary");
+    /* =====================================================
+       🎨 COMMON STYLES
+    ===================================================== */
+    const headerStyle = {
+      font: { bold: true, color: { argb: "FFFFFFFF" }, size: 12 },
+      fill: { type: "pattern", pattern: "solid", fgColor: { argb: "FF2F5597" } },
+      alignment: { horizontal: "center", vertical: "middle" },
+      border: {
+        top: { style: "thin" },
+        left: { style: "thin" },
+        bottom: { style: "thin" },
+        right: { style: "thin" },
+      },
+    };
 
-    const completedOrders = orders.filter(o => o.status === "completed");
+    const cellBorder = {
+      top: { style: "thin" },
+      left: { style: "thin" },
+      bottom: { style: "thin" },
+      right: { style: "thin" },
+    };
 
-    const totalRevenue = completedOrders.reduce(
-      (sum, o) => sum + (o.totalAmount || 0),
-      0
+    /* =====================================================
+       🧾 PROCESS DATA
+    ===================================================== */
+    let totalRevenue = 0;
+    let dineInRevenue = 0;
+    let onlineRevenue = 0;
+
+    const paymentSummary = {};
+    const orderTypeSummary = { dineIn: 0, online: 0 };
+    const itemSummary = {};
+    const dailySales = {};
+    const statusSummary = {};
+
+    orders.forEach((order) => {
+      const amount = order.totalAmount || 0;
+      totalRevenue += amount;
+
+      // Order Type
+      if (order.orderType === "Dine-in") {
+        dineInRevenue += amount;
+        orderTypeSummary.dineIn++;
+      } else {
+        onlineRevenue += amount;
+        orderTypeSummary.online++;
+      }
+
+      // Payment
+      const payment = order.paymentMethod || "Other";
+      paymentSummary[payment] = (paymentSummary[payment] || 0) + amount;
+
+      // Items
+      order.items?.forEach((item) => {
+        const name = item.name;
+        if (!itemSummary[name]) {
+          itemSummary[name] = { qty: 0, revenue: 0 };
+        }
+        itemSummary[name].qty += item.quantity;
+        itemSummary[name].revenue += item.price * item.quantity;
+      });
+
+      // Daily Sales
+      const date = new Date(order.createdAt).toLocaleDateString();
+      dailySales[date] = (dailySales[date] || 0) + amount;
+
+      // Status
+      const status = order.status || "Unknown";
+      statusSummary[status] = (statusSummary[status] || 0) + 1;
+    });
+
+    const avgOrderValue = orders.length
+      ? Math.round(totalRevenue / orders.length)
+      : 0;
+
+    const topPayment = Object.keys(paymentSummary).reduce((a, b) =>
+      paymentSummary[a] > paymentSummary[b] ? a : b
     );
 
-    const dineInRevenue = completedOrders
-      .filter(o => o.source === "POS")
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    /* =====================================================
+       🧾 SHEET 1: SUMMARY
+    ===================================================== */
+    const summarySheet = workbook.addWorksheet("Summary");
 
-    const onlineRevenue = completedOrders
-      .filter(o => o.source === "online")
-      .reduce((sum, o) => sum + (o.totalAmount || 0), 0);
+    summarySheet.addRow(["Sandip Restaurant"]);
+    summarySheet.addRow(["Report Date", new Date().toDateString()]);
+    summarySheet.addRow([]);
 
-    // 🎨 HEADER (Restaurant Name)
-    summarySheet.mergeCells("A1:D1");
-    summarySheet.getCell("A1").value = "🍽️ DineEase Restaurant Report";
-    summarySheet.getCell("A1").font = {
-      size: 18,
-      bold: true,
-      color: { argb: "FFFFFFFF" },
-    };
-    summarySheet.getCell("A1").alignment = { horizontal: "center" };
-    summarySheet.getCell("A1").fill = {
-      type: "pattern",
-      pattern: "solid",
-      fgColor: { argb: "FF4CAF50" },
-    };
-
-    summarySheet.addRows([
-      [],
-      ["Total Earnings (₹)", totalRevenue],
-      ["Dine-In Sales (₹)", dineInRevenue],
-      ["Online Sales (₹)", onlineRevenue],
+    const summaryData = [
+      ["Total Revenue", totalRevenue],
       ["Total Orders", orders.length],
-    ]);
+      ["Dine-in Revenue", dineInRevenue],
+      ["Online Revenue", onlineRevenue],
+      ["Avg Order Value", avgOrderValue],
+      ["Top Payment Method", topPayment],
+    ];
+
+    summaryData.forEach((row) => {
+      const r = summarySheet.addRow(row);
+      r.eachCell((cell) => {
+        cell.border = cellBorder;
+      });
+    });
 
     summarySheet.getColumn(1).width = 25;
     summarySheet.getColumn(2).width = 20;
 
-    // =====================================================
-    // 💳 2. PAYMENT SUMMARY
-    // =====================================================
-    const paymentSheet = workbook.addWorksheet("Payment Summary");
+    /* =====================================================
+       💰 SHEET 2: SALES REPORT
+    ===================================================== */
+    const salesSheet = workbook.addWorksheet("Sales Report");
 
-    const payments = { cash: 0, upi: 0, card: 0, other: 0 };
-
-    completedOrders.forEach(o => {
-      const mode = o.paymentMode || "cash";
-      payments[mode] += o.totalAmount || 0;
-    });
-
-    paymentSheet.addRow(["Payment Method", "Amount (₹)"]);
-
-    Object.entries(payments).forEach(([method, amount]) => {
-      paymentSheet.addRow([method.toUpperCase(), amount]);
-    });
-
-    paymentSheet.getRow(1).font = { bold: true };
-
-    // =====================================================
-    // 📅 3. DATE-WISE ORDERS
-    // =====================================================
-    const ordersSheet = workbook.addWorksheet("Orders");
-
-    ordersSheet.columns = [
-      { header: "Order ID", key: "id", width: 25 },
-      { header: "Table ID", key: "table", width: 15 },
-      { header: "Amount (₹)", key: "amount", width: 15 },
-      { header: "Status", key: "status", width: 15 },
-      { header: "Date", key: "date", width: 20 },
+    const salesHeaders = [
+      "Date",
+      "Order ID",
+      "Order Type",
+      "Payment",
+      "Amount",
     ];
 
-    orders.forEach(o => {
-      ordersSheet.addRow({
-        id: o._id.toString(),
-        table: o.tableId || "N/A",
-        amount: o.totalAmount || 0,
-        status: o.status,
-        date: new Date(o.createdAt).toLocaleString(),
-      });
+    const headerRow = salesSheet.addRow(salesHeaders);
+    headerRow.eachCell((cell) => Object.assign(cell, headerStyle));
+
+    orders.forEach((order) => {
+      const row = salesSheet.addRow([
+        new Date(order.createdAt).toLocaleDateString(),
+        order._id.toString().slice(-6),
+        order.orderType,
+        order.paymentMethod,
+        order.totalAmount,
+      ]);
+
+      row.eachCell((cell) => (cell.border = cellBorder));
     });
 
-    ordersSheet.getRow(1).font = { bold: true };
+    salesSheet.addRow([]);
+    salesSheet.addRow(["TOTAL", "", "", "", totalRevenue]);
 
-    // =====================================================
-    // 🍽️ 4. TABLE-WISE EARNINGS
-    // =====================================================
-    const tableSheet = workbook.addWorksheet("Table Earnings");
+    salesSheet.columns.forEach((col) => (col.width = 18));
 
-    const tableMap = {};
+    /* =====================================================
+       📊 SHEET 3: PAYMENT SUMMARY
+    ===================================================== */
+    const paymentSheet = workbook.addWorksheet("Payment Summary");
 
-    completedOrders.forEach(o => {
-      const table = o.tableId || "Unknown";
+    const paymentHeader = paymentSheet.addRow([
+      "Method",
+      "Amount",
+      "Contribution %",
+    ]);
+    paymentHeader.eachCell((cell) => Object.assign(cell, headerStyle));
 
-      if (!tableMap[table]) {
-        tableMap[table] = { orders: 0, revenue: 0 };
-      }
-
-      tableMap[table].orders += 1;
-      tableMap[table].revenue += o.totalAmount || 0;
+    Object.entries(paymentSummary).forEach(([method, amount]) => {
+      const percent = ((amount / totalRevenue) * 100).toFixed(2);
+      const row = paymentSheet.addRow([method, amount, percent + "%"]);
+      row.eachCell((cell) => (cell.border = cellBorder));
     });
 
-    tableSheet.addRow(["Table ID", "Total Orders", "Total Revenue (₹)"]);
+    paymentSheet.columns.forEach((col) => (col.width = 20));
 
-    Object.entries(tableMap).forEach(([table, data]) => {
-      tableSheet.addRow([table, data.orders, data.revenue]);
+    /* =====================================================
+       🍽️ SHEET 4: ORDER TYPE
+    ===================================================== */
+    const typeSheet = workbook.addWorksheet("Order Type");
+
+    const typeHeader = typeSheet.addRow([
+      "Type",
+      "Orders",
+      "Revenue",
+    ]);
+    typeHeader.eachCell((cell) => Object.assign(cell, headerStyle));
+
+    typeSheet.addRow([
+      "Dine-in",
+      orderTypeSummary.dineIn,
+      dineInRevenue,
+    ]);
+    typeSheet.addRow([
+      "Online",
+      orderTypeSummary.online,
+      onlineRevenue,
+    ]);
+
+    typeSheet.columns.forEach((col) => (col.width = 20));
+
+    /* =====================================================
+       📦 SHEET 5: ITEM SALES
+    ===================================================== */
+    const itemSheet = workbook.addWorksheet("Item Sales");
+
+    const itemHeader = itemSheet.addRow([
+      "Item",
+      "Quantity",
+      "Revenue",
+    ]);
+    itemHeader.eachCell((cell) => Object.assign(cell, headerStyle));
+
+    Object.entries(itemSummary).forEach(([item, data]) => {
+      const row = itemSheet.addRow([item, data.qty, data.revenue]);
+      row.eachCell((cell) => (cell.border = cellBorder));
     });
 
-    tableSheet.getRow(1).font = { bold: true };
+    itemSheet.columns.forEach((col) => (col.width = 25));
 
-    // =====================================================
-    // 🎨 COMMON STYLING
-    // =====================================================
-    workbook.eachSheet(sheet => {
-      sheet.eachRow(row => {
-        row.eachCell(cell => {
-          cell.border = {
-            top: { style: "thin" },
-            left: { style: "thin" },
-            bottom: { style: "thin" },
-            right: { style: "thin" },
-          };
-        });
-      });
+    /* =====================================================
+       📅 SHEET 6: DAILY SALES
+    ===================================================== */
+    const trendSheet = workbook.addWorksheet("Daily Trends");
+
+    const trendHeader = trendSheet.addRow(["Date", "Sales"]);
+    trendHeader.eachCell((cell) => Object.assign(cell, headerStyle));
+
+    Object.entries(dailySales).forEach(([date, amount]) => {
+      const row = trendSheet.addRow([date, amount]);
+      row.eachCell((cell) => (cell.border = cellBorder));
     });
 
-    // =====================================================
-    // 📤 SEND FILE
-    // =====================================================
+    trendSheet.columns.forEach((col) => (col.width = 20));
+
+    /* =====================================================
+       📌 SHEET 7: ORDER STATUS
+    ===================================================== */
+    const statusSheet = workbook.addWorksheet("Order Status");
+
+    const statusHeader = statusSheet.addRow(["Status", "Count"]);
+    statusHeader.eachCell((cell) => Object.assign(cell, headerStyle));
+
+    Object.entries(statusSummary).forEach(([status, count]) => {
+      const row = statusSheet.addRow([status, count]);
+      row.eachCell((cell) => (cell.border = cellBorder));
+    });
+
+    statusSheet.columns.forEach((col) => (col.width = 20));
+
+    /* =====================================================
+       📤 DOWNLOAD
+    ===================================================== */
     res.setHeader(
       "Content-Type",
       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -221,14 +251,16 @@ exports.exportReport = async (req, res) => {
 
     res.setHeader(
       "Content-Disposition",
-      "attachment; filename=DineEase_Professional_Report.xlsx"
+      "attachment; filename=restaurant_report.xlsx"
     );
 
     await workbook.xlsx.write(res);
     res.end();
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({ message: "Export failed" });
+    console.error("Export Error:", error);
+    res.status(500).json({ message: "Failed to export report" });
   }
 };
+
+
