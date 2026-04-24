@@ -36,7 +36,6 @@ exports.exportReport = async (req, res) => {
           : "N/A",
       });
     });
-
     // If no data
     if (orders.length === 0) {
       worksheet.addRow({
@@ -48,7 +47,6 @@ exports.exportReport = async (req, res) => {
         date: "-",
       });
     }
-
     // Headers
     res.setHeader(
       "Content-Type",
