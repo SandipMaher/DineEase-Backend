@@ -3,9 +3,7 @@ const Order = require("../models/orderModel");
 
 exports.exportReport = async (req, res) => {
   try {
-    const orders = await Order.find({
-      ownerId: req.user._id,
-    });
+    const orders = await Order.find();
 
     const workbook = new ExcelJS.Workbook();
 
