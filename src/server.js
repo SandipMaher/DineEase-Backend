@@ -14,7 +14,6 @@ const menuRoutes = require("./routes/menuRoute");
 const billRoutes = require("./routes/billRoute");
 const reviewRoutes = require("./routes/reviewRoute");
 const exportReportRoutes = require("./routes/exportReportRoute");
-const exportReportRoutes = require("./routes/exportReportRoute");
 
 const { errorHandler } = require("./middleware/errorMiddleware");
 
