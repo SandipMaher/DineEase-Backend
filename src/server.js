@@ -14,6 +14,7 @@ const menuRoutes = require("./routes/menuRoute");
 const billRoutes = require("./routes/billRoute");
 const reviewRoutes = require("./routes/reviewRoute");
 const exportReportRoutes = require("./routes/exportReportRoute");
+const exportReportRoutes = require("./routes/exportReportRoute");
 
 const { errorHandler } = require("./middleware/errorMiddleware");
 
@@ -60,6 +61,7 @@ app.use("/api/superadmin", superAdminRoute);
 // Error middleware
 app.use(errorHandler);
 
+const PORT = process.env.PORT || 5001;
 const PORT = process.env.PORT || 5001;
 
 connectDB().then(() => {
