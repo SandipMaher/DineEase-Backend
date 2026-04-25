@@ -15,11 +15,7 @@ const adminSchema = new mongoose.Schema(
 
     upiId:      { type: String, default: "" },
 
-<<<<<<< HEAD
     typeofrole: { type: String, enum: ["user", "admin", "superadmin"], default: "admin" },
-=======
-    typeofrole: { type: String, enum: ["user", "admin"], default: "admin" },
->>>>>>> sandip
     
     /* ================= FORGOT PASSWORD (OTP) ================= */
     forgotPasswordOTP: {
