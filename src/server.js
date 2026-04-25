@@ -17,6 +17,8 @@ const exportReportRoutes = require("./routes/exportReportRoute");
 
 const { errorHandler } = require("./middleware/errorMiddleware");
 
+const superAdminRoute = require("./routes/superAdminRoute");
+
 const app = express();
 
 // ✅ Ensure uploads folder exists
@@ -52,6 +54,8 @@ app.use("/api/menu", menuRoutes);
 app.use("/api/sendbill", billRoutes);
 app.use("/api/reviews", reviewRoutes);
 app.use("/api", exportReportRoutes);
+
+app.use("/api/superadmin", superAdminRoute);
 
 // Error middleware
 app.use(errorHandler);
