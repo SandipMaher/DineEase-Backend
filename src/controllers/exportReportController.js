@@ -3,11 +3,6 @@ const Order = require("../models/orderModel");
 
 exports.exportReport = async (req, res) => {
   try {
-<<<<<<< HEAD
-    const orders = await Order.find({
-      ownerId: req.user._id,
-    });
-=======
     const { startDate, endDate } = req.query;
 
     let filter = {
@@ -48,7 +43,6 @@ exports.exportReport = async (req, res) => {
     }
 
     const orders = await Order.find(filter);
->>>>>>> sandip
 
     const workbook = new ExcelJS.Workbook();
 
@@ -140,62 +134,6 @@ exports.exportReport = async (req, res) => {
     const topPayment = Object.keys(paymentSummary).reduce((a, b) =>
       paymentSummary[a] > paymentSummary[b] ? a : b,
     );
-<<<<<<< HEAD
-/* =====================================================
-   🧾 SHEET 1: SUMMARY (UPGRADED)
-===================================================== */
-const summarySheet = workbook.addWorksheet("Summary");
-
-// ✅ Title with background
-const titleRow = summarySheet.addRow([
-  req.user.restroname || "Restaurant",
-]);
-
-titleRow.font = {
-  size: 20,
-  bold: true,
-};
-
-titleRow.alignment = { horizontal: "center"};
-
-// Merge across 2 columns
-summarySheet.mergeCells("A1:B1");
-
-// ✅ Report Date
-summarySheet.addRow(["Report Date", new Date().toDateString()]);
-summarySheet.addRow([]);
-
-// ✅ Header Row (like others)
-const summaryHeader = summarySheet.addRow(["Metric", "Value"]);
-summaryHeader.eachCell((cell) => Object.assign(cell, headerStyle));
-
-// ✅ Data
-const summaryData = [
-  ["Total Revenue", totalRevenue],
-  ["Total Orders", orders.length],
-  ["Dine-in Revenue", dineInRevenue],
-  ["Online Revenue", onlineRevenue],
-  ["Avg Order Value", avgOrderValue],
-  ["Top Payment Method", topPayment?.toUpperCase()],
-];
-
-summaryData.forEach((rowData) => {
-  const row = summarySheet.addRow(rowData);
-
-  row.eachCell((cell, colNumber) => {
-    cell.border = cellBorder;
-
-    // Align values right
-    if (colNumber === 2) {
-      cell.alignment = { horizontal: "right" };
-    }
-  });
-});
-
-// ✅ Column widths
-summarySheet.getColumn(1).width = 30;
-summarySheet.getColumn(2).width = 20;
-=======
     /* =====================================================
    🧾 SHEET 1: SUMMARY (UPGRADED)
 ===================================================== */
@@ -248,7 +186,6 @@ summarySheet.getColumn(2).width = 20;
     // ✅ Column widths
     summarySheet.getColumn(1).width = 30;
     summarySheet.getColumn(2).width = 20;
->>>>>>> sandip
 
     /* =====================================================
        💰 SHEET 2: SALES REPORT
@@ -265,15 +202,12 @@ summarySheet.getColumn(2).width = 20;
 
     salesSheet.addRow([]);
 
-<<<<<<< HEAD
-=======
     // Report date
     salesSheet.addRow([reportRange]);
     salesSheet.alignment = { horizontal: "center" };
     salesSheet.mergeCells("A3:E3");
     salesSheet.addRow([]);
 
->>>>>>> sandip
     const salesHeaders = [
       "Date",
       "Order No",
@@ -307,11 +241,7 @@ summarySheet.getColumn(2).width = 20;
 
     salesSheet.columns.forEach((col) => (col.width = 18));
 
-<<<<<<< HEAD
-     /* =====================================================
-=======
     /* =====================================================
->>>>>>> sandip
     SHEET 3: DAILY SALES
 ===================================================== */
     const trendSheet = workbook.addWorksheet("Daily Trends");
@@ -322,11 +252,7 @@ summarySheet.getColumn(2).width = 20;
     trendTitleRow.font = { size: 20, bold: true };
     trendTitleRow.alignment = { horizontal: "center" };
 
-<<<<<<< HEAD
-    trendSheet.addRow(["Report Date", new Date().toDateString()]);
-=======
     trendSheet.addRow([reportRange]);
->>>>>>> sandip
     trendSheet.addRow([]);
 
     const trendHeader = trendSheet.addRow(["Date", "Sales"]);
@@ -360,11 +286,6 @@ summarySheet.getColumn(2).width = 20;
     trendSheet.getColumn(1).width = 20;
     trendSheet.getColumn(2).width = 20;
 
-<<<<<<< HEAD
-
-
-=======
->>>>>>> sandip
     /* =====================================================
     SHEET 4: PAYMENT SUMMARY
 ===================================================== */
@@ -382,11 +303,7 @@ summarySheet.getColumn(2).width = 20;
     paymentSheet.mergeCells("A1:C1");
 
     // Report date
-<<<<<<< HEAD
-    paymentSheet.addRow(["Report Date", new Date().toDateString()]);
-=======
     paymentSheet.addRow([reportRange]);
->>>>>>> sandip
     paymentSheet.addRow([]);
 
     //  Header
@@ -460,11 +377,7 @@ summarySheet.getColumn(2).width = 20;
     typeSheet.mergeCells("A1:C1");
 
     // Report date
-<<<<<<< HEAD
-    typeSheet.addRow(["Report Date", new Date().toDateString()]);
-=======
     typeSheet.addRow([reportRange]);
->>>>>>> sandip
     typeSheet.addRow([]);
 
     // ✅ Header
@@ -537,11 +450,7 @@ summarySheet.getColumn(2).width = 20;
     itemSheet.mergeCells("A1:C1");
 
     // Report date
-<<<<<<< HEAD
-    itemSheet.addRow(["Report Date", new Date().toDateString()]);
-=======
     itemSheet.addRow([reportRange]);
->>>>>>> sandip
     itemSheet.addRow([]);
 
     // ✅ Header
@@ -593,10 +502,6 @@ summarySheet.getColumn(2).width = 20;
     itemSheet.getColumn(2).width = 15;
     itemSheet.getColumn(3).width = 20;
 
-<<<<<<< HEAD
-   
-=======
->>>>>>> sandip
     /* =====================================================
        📤 DOWNLOAD
     ===================================================== */
