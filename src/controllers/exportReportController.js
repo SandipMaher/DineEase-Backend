@@ -23,7 +23,7 @@ exports.exportReport = async (req, res) => {
     console.log("Query params:", startDate, endDate);
     console.log("Mongo filter:", filter);
     // const orders = await Order.find({
-    //   ownerId: req.user._id,
+    //   ownerId: req.user._id,it 
     // });
 
     const formatDate = (date) =>
