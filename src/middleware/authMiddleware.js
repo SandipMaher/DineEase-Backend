@@ -9,6 +9,7 @@ const Admin = require("../models/adminModel"); // ✅ adjust if your file name d
  * Loads admin user from DB
  * Attaches admin to req.user
  */
+
 exports.protect = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
